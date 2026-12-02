@@ -1,0 +1,40 @@
+{
+  "agent": {
+    "name": "Sample Agent",
+    "title": "REALTOR®",
+    "brokerage": "Sample Realty",
+    "phone": "555-0100",
+    "url": ""
+  },
+  "theme": {
+    "accent": "#c9922e"
+  },
+  "property": {
+    "mls": "355146663",
+    "status": "Active",
+    "address": "11490 SW Crown Dr #2",
+    "city": "King City",
+    "state": "OR",
+    "zip": "97224",
+    "price": 149900,
+    "beds": 1,
+    "baths": 1,
+    "sqft": 771,
+    "built": 1967,
+    "type": "Condo",
+    "hoa": 453,
+    "blurb": "A single-level 771 sq ft condo in the King City Civic Association — one bedroom, one bath, a new vinyl slider to a private patio, and a park-greenbelt view.",
+    "features": [
+      "Private patio + green space",
+      "55+ community: golf, pool, clubhouse",
+      "Carport available · park view",
+      "HOA covers water, sewer, cable, internet"
+    ],
+    "url": ""
+  },
+  "tour": {
+    "type": "rooms",
+    "walkthroughUrl": "",
+    "embedUrl": ""
+  }
+}

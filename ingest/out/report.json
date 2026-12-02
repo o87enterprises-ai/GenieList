@@ -1,0 +1,282 @@
+{
+  "review": [
+    "listing-06.jpg: unsure between hall and living",
+    "listing-10.jpg: unsure between living and hall",
+    "listing-23.jpg: unsure between patio and foyer",
+    "listing-26.jpg: unsure between exterior and patio",
+    "Street number not found on any building photo; the zone is a guess. Drag it onto the unit."
+  ],
+  "notes": [
+    "plan found automatically: listing-32.jpg (p=1.00)",
+    "borders {'top': 2.3, 'bottom': 2.3, 'left': 0.7, 'right': 0.7}; gallery overlay {'left': {'x': 3.2, 'y': 48.5, 'w': 1.5, 'h': 3.2}, 'right': {'x': 95.4, 'y': 48.5, 'w': 1.5, 'h': 3.2}}; watermark ends at 5.9%"
+  ],
+  "items": [
+    {
+      "id": "photo-unsure:listing-06.jpg",
+      "type": "photo-unsure",
+      "step": "photos",
+      "text": "listing-06.jpg: unsure between hall and living",
+      "file": "listing-06.jpg",
+      "options": [
+        "hall",
+        "living"
+      ]
+    },
+    {
+      "id": "photo-unsure:listing-10.jpg",
+      "type": "photo-unsure",
+      "step": "photos",
+      "text": "listing-10.jpg: unsure between living and hall",
+      "file": "listing-10.jpg",
+      "options": [
+        "living",
+        "hall"
+      ]
+    },
+    {
+      "id": "photo-unsure:listing-23.jpg",
+      "type": "photo-unsure",
+      "step": "photos",
+      "text": "listing-23.jpg: unsure between patio and foyer",
+      "file": "listing-23.jpg",
+      "options": [
+        "patio",
+        "foyer"
+      ]
+    },
+    {
+      "id": "photo-unsure:listing-26.jpg",
+      "type": "photo-unsure",
+      "step": "photos",
+      "text": "listing-26.jpg: unsure between exterior and patio",
+      "file": "listing-26.jpg",
+      "options": [
+        "exterior",
+        "patio"
+      ]
+    },
+    {
+      "id": "zone-guess:",
+      "type": "zone-guess",
+      "step": "building",
+      "text": "Street number not found on any building photo; the zone is a guess. Drag it onto the unit."
+    }
+  ],
+  "assign": {
+    "listing-01.jpg": {
+      "room": "exterior",
+      "p": 0.98,
+      "margin": 0.96
+    },
+    "listing-02.jpg": {
+      "room": "foyer",
+      "p": 1.0,
+      "margin": 1.0
+    },
+    "listing-03.jpg": {
+      "room": "living",
+      "p": 0.66,
+      "margin": 0.51
+    },
+    "listing-04.jpg": {
+      "room": "living",
+      "p": 0.83,
+      "margin": 0.73
+    },
+    "listing-05.jpg": {
+      "room": "living",
+      "p": 0.56,
+      "margin": 0.4
+    },
+    "listing-06.jpg": {
+      "room": "hall",
+      "p": 0.44,
+      "margin": 0.13
+    },
+    "listing-07.jpg": {
+      "room": "living",
+      "p": 0.63,
+      "margin": 0.5
+    },
+    "listing-08.jpg": {
+      "room": "living",
+      "p": 0.66,
+      "margin": 0.51
+    },
+    "listing-09.jpg": {
+      "room": "dining",
+      "p": 0.72,
+      "margin": 0.64
+    },
+    "listing-10.jpg": {
+      "room": "living",
+      "p": 0.32,
+      "margin": 0.07
+    },
+    "listing-11.jpg": {
+      "room": "dining",
+      "p": 0.9,
+      "margin": 0.82
+    },
+    "listing-12.jpg": {
+      "room": "kitchen",
+      "p": 0.99,
+      "margin": 0.98
+    },
+    "listing-13.jpg": {
+      "room": "kitchen",
+      "p": 0.99,
+      "margin": 0.99
+    },
+    "listing-14.jpg": {
+      "room": "kitchen",
+      "p": 0.95,
+      "margin": 0.93
+    },
+    "listing-15.jpg": {
+      "room": "kitchen",
+      "p": 0.97,
+      "margin": 0.95
+    },
+    "listing-16.jpg": {
+      "room": "kitchen",
+      "p": 0.94,
+      "margin": 0.9
+    },
+    "listing-17.jpg": {
+      "room": "kitchen",
+      "p": 0.86,
+      "margin": 0.77
+    },
+    "listing-18.jpg": {
+      "room": "bedroom",
+      "p": 0.97,
+      "margin": 0.96
+    },
+    "listing-19.jpg": {
+      "room": "bedroom",
+      "p": 0.79,
+      "margin": 0.59
+    },
+    "listing-20.jpg": {
+      "room": "hall",
+      "p": 0.93,
+      "margin": 0.89
+    },
+    "listing-21.jpg": {
+      "room": "bedroom",
+      "p": 0.82,
+      "margin": 0.7
+    },
+    "listing-22.jpg": {
+      "room": "bath",
+      "p": 1.0,
+      "margin": 1.0
+    },
+    "listing-23.jpg": {
+      "room": "patio",
+      "p": 0.4,
+      "margin": 0.17
+    },
+    "listing-24.jpg": {
+      "room": "patio",
+      "p": 0.94,
+      "margin": 0.89
+    },
+    "listing-25.jpg": {
+      "room": "exterior",
+      "p": 0.73,
+      "margin": 0.6
+    },
+    "listing-26.jpg": {
+      "room": "exterior",
+      "p": 0.44,
+      "margin": 0.03
+    },
+    "listing-27.jpg": {
+      "room": "grounds",
+      "p": 0.94,
+      "margin": 0.91
+    },
+    "listing-28.jpg": {
+      "room": "grounds",
+      "p": 0.79,
+      "margin": 0.59
+    },
+    "listing-29.jpg": {
+      "room": "grounds",
+      "p": 1.0,
+      "margin": 0.99
+    },
+    "listing-30.jpg": {
+      "room": "exterior",
+      "p": 0.95,
+      "margin": 0.9
+    },
+    "listing-31.jpg": {
+      "room": "exterior",
+      "p": 0.98,
+      "margin": 0.97
+    }
+  },
+  "plan": "listing-32.jpg",
+  "hero": "listing-31.jpg",
+  "plan_rooms": [
+    {
+      "name": "Dining Area",
+      "kind": "dining",
+      "size": "7'10\" x 8'0\"",
+      "repaired": false,
+      "x": 14.2,
+      "y": 33.4
+    },
+    {
+      "name": "Kitchen",
+      "kind": "kitchen",
+      "size": "10'7\" x 7'9\"",
+      "repaired": false,
+      "x": 36.5,
+      "y": 33.9
+    },
+    {
+      "name": "Bedroom",
+      "kind": "bedroom",
+      "size": "14'3\" x 9'11\"",
+      "repaired": false,
+      "x": 67.1,
+      "y": 36.2
+    },
+    {
+      "name": "Hall",
+      "kind": "hall",
+      "size": "3'5\" x 5'7\"",
+      "repaired": false,
+      "x": 68.6,
+      "y": 61.6
+    },
+    {
+      "name": "Living Room",
+      "kind": "living",
+      "size": "18'9\" x 12'4\"",
+      "repaired": false,
+      "x": 27.1,
+      "y": 68.3
+    },
+    {
+      "name": "Foyer",
+      "kind": "foyer",
+      "size": "6'2\" x 4'3\"",
+      "repaired": false,
+      "x": 57.7,
+      "y": 65.8
+    },
+    {
+      "name": "Bath",
+      "kind": "bath",
+      "size": "9'1\" x 4'6\"",
+      "repaired": false,
+      "x": 80.7,
+      "y": 67.6
+    }
+  ]
+}

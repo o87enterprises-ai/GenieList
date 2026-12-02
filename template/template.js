@@ -1,0 +1,546 @@
+/* Listing tour template, Solenne-style.
+   building (exterior, hover a unit) -> unit (floor plan + hotspots) -> room (photos).
+   Every view is an image on a pixel-sized "plane" that is moved with CSS transforms. Between views the camera
+   pushes in, then either plays an optional clip (listing.json "clips") or falls back to a code dive + dissolve.
+   Nothing about a particular listing lives in this file; it all comes from listing.json (or ?data=other.json). */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var app = $('app');
+  var DATA_URL = new URLSearchParams(location.search).get('data') ||
+    (/^#[a-z0-9-]+$/.test(location.hash) ? location.hash.slice(1) + '.json' : 'listing.json');
+  var D, UNITS = {}, ZONES = [], CLIPS = {};
+  var state = { view: 'building', zone: null, unit: null, room: null, idx: 0, busy: false, hover: null };
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  var portrait = function () { return innerWidth / innerHeight < 1; };
+  var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+
+  var bLayer = $('bLayer'), bPlane = $('bPlane'), bImg = $('bImg'), zonesEl = $('zones');
+  var uLayer = $('uLayer'), uPlane = $('uPlane'), uImg = $('uImg'), dotsEl = $('dots'), masksEl = $('masks');
+  var rLayer = $('rLayer'), rPlane = $('rPlane'), rImg = $('rImg');
+  var clip = $('clip'), flash = $('flash'), tag = $('zoneTag'), panel = $('unitPanel'), roomBar = $('roomBar');
+
+  /* =============== validation =============== */
+  function pct(n) { return typeof n === 'number' && n >= 0 && n <= 100; }
+  function rectOk(r) { return r && ['x', 'y', 'w', 'h'].every(function (k) { return pct(r[k]); }); }
+
+  // { errors, warnings }. Errors mean the page cannot render; warnings mean it can, but something is off.
+  function validate(d) {
+    var e = [], w = [];
+    var need = function (c, m) { if (!c) e.push(m); };
+    if (!d || typeof d !== 'object') return { errors: ['listing.json is not an object'], warnings: w };
+    need(d.schemaVersion === 2, 'schemaVersion must be 2');
+    need(d.agent && d.agent.name, 'agent.name is required');
+    var p = d.property || {};
+    ['address', 'city', 'state', 'price', 'beds', 'baths', 'sqft'].forEach(function (k) {
+      need(p[k] !== undefined && p[k] !== '', 'property.' + k + ' is required');
+    });
+    if (p.price !== undefined) need(typeof p.price === 'number' && p.price > 0, 'property.price must be a positive number');
+
+    var b = d.building || {};
+    need(b.image, 'building.image is required');
+    if (b.crop) need(rectOk(b.crop), 'building.crop must have x, y, w, h from 0 to 100');
+    if (d.viewer && d.viewer.photoCrop) need(rectOk(d.viewer.photoCrop), 'viewer.photoCrop must have x, y, w, h from 0 to 100');
+    need(Array.isArray(b.zones) && b.zones.length, 'building.zones[] needs at least one zone');
+    var units = d.units || {};
+    need(Object.keys(units).length, 'units{} needs at least one unit');
+    (b.zones || []).forEach(function (z, i) {
+      var t = 'building.zones[' + i + ']';
+      if (!units[z.unit]) e.push(t + ': unit "' + z.unit + '" is not defined in units{}');
+      if (!rectOk(z.rect)) e.push(t + ': rect needs x, y, w, h from 0 to 100 (percent of the building image)');
+    });
+
+    var zs = (b.zones || []).filter(function (z) { return rectOk(z.rect); });
+    zs.forEach(function (a, i) { zs.slice(i + 1).forEach(function (c, k) {
+      var A = a.rect, B = c.rect;
+      if (A.x < B.x + B.w && B.x < A.x + A.w && A.y < B.y + B.h && B.y < A.y + A.h) w.push('building.zones[' + i + '] and [' + (i + 1 + k) + '] overlap, so the one drawn later will win the hover');
+    }); });
+    Object.keys(units).forEach(function (uid) {
+      var u = units[uid], t = 'units.' + uid;
+      need(u.plan && u.plan.image, t + '.plan.image is required');
+      if (u.plan && u.plan.crop) need(rectOk(u.plan.crop), t + '.plan.crop must have x, y, w, h from 0 to 100');
+      ((u.plan && u.plan.mask) || []).forEach(function (m, i) { if (!rectOk(m)) e.push(t + '.plan.mask[' + i + '] needs x, y, w, h from 0 to 100'); });
+      if (!Array.isArray(u.rooms) || !u.rooms.length) { e.push(t + '.rooms[] needs at least one room'); return; }
+      var ids = {};
+      u.rooms.forEach(function (r, i) {
+        var rt = t + '.rooms[' + i + ']' + (r && r.id ? ' (' + r.id + ')' : '');
+        if (!r || !r.id || !r.name) { e.push(rt + ': id and name are required'); return; }
+        if (ids[r.id]) e.push(rt + ': duplicate id "' + r.id + '"'); ids[r.id] = 1;
+        if (!Array.isArray(r.photos) || !r.photos.length) e.push(rt + ': needs at least one photo');
+        else r.photos.forEach(function (ph, j) { if (!ph || !ph.src) e.push(rt + '.photos[' + j + ']: src is required'); });
+        if (r.plan === null || r.plan === undefined) return; // off-plan rooms (patio, grounds) are fine
+        if (!(pct(r.plan.x) && pct(r.plan.y))) e.push(rt + ': plan.x / plan.y must be numbers from 0 to 100 (percent of the plan image)');
+      });
+      if (!u.rooms.some(function (r) { return r.plan; })) w.push(t + ': no room has a plan position, so the floor plan will have no hotspots');
+    });
+
+    Object.keys(d.clips || {}).forEach(function (k) {
+      var m = /^(.+?)_(enter|.+)$/.exec(k), c = d.clips[k];
+      if (!m || !units[m[1]]) { e.push('clips.' + k + ': key must be "<unitId>_enter" or "<unitId>_<roomId>"'); return; }
+      if (m[2] !== 'enter' && !(units[m[1]].rooms || []).some(function (r) { return r.id === m[2]; })) e.push('clips.' + k + ': unknown room "' + m[2] + '"');
+      if (!c || !c.src) e.push('clips.' + k + '.src is required');
+    });
+    var t = d.tour || {};
+    if (t.type && ['rooms', 'walkthrough', 'embed'].indexOf(t.type) < 0) e.push('tour.type must be rooms, walkthrough or embed');
+    if (t.type === 'embed' && !t.embedUrl) e.push('tour.type is "embed" but tour.embedUrl is empty');
+    return { errors: e, warnings: w };
+  }
+
+  // Every referenced image must load, and every clip must exist. Resolves to the lists of missing paths.
+  function checkAssets(d) {
+    var imgs = [d.building && d.building.image];
+    Object.keys(d.units || {}).forEach(function (k) {
+      var u = d.units[k]; imgs.push(u.plan && u.plan.image);
+      (u.rooms || []).forEach(function (r) { (r.photos || []).forEach(function (p) { imgs.push(p.src); }); });
+    });
+    imgs = imgs.filter(Boolean).filter(function (s, i, a) { return a.indexOf(s) === i; });
+    var vids = [];
+    Object.keys(d.clips || {}).forEach(function (k) { var c = d.clips[k]; if (c.src) vids.push(c.src); if (c.rev) vids.push(c.rev); });
+    var img = function (s) { return new Promise(function (res) { var im = new Image(); im.onload = function () { res(null); }; im.onerror = function () { res(s); }; im.src = s; }); };
+    var vid = function (s) { return fetch(s, { method: 'HEAD' }).then(function (r) { return r.ok ? null : s; }, function () { return s; }); };
+    return Promise.all(imgs.map(img).concat(vids.map(vid))).then(function (r) {
+      return { images: imgs.length, clips: vids.length, missing: r.filter(Boolean) };
+    });
+  }
+
+  /* =============== small helpers =============== */
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  var money = function (n) { return '$' + Number(n).toLocaleString('en-US'); };
+  var show = function (n) { n.classList.remove('hidden'); };
+  var hide = function (n) { n.classList.add('hidden'); };
+  var fade = function (n, to, ms) { n.style.transition = 'opacity ' + ms + 'ms ease'; n.getBoundingClientRect(); n.style.opacity = to; };
+  var preload = function (src) { var i = new Image(); i.src = src; };
+  function loadImg(img, src) {
+    return new Promise(function (res) {
+      if (img.getAttribute('src') === src && img.complete && img.naturalWidth) return res();
+      img.onload = function () { res(); }; img.onerror = function () { res(); }; img.src = src;
+    });
+  }
+  function sizePlane(plane, img) { plane.style.width = img.naturalWidth + 'px'; plane.style.height = img.naturalHeight + 'px'; }
+  // crop is percent of the full image; returns pixels.
+  function cropPx(img, c) {
+    c = c || { x: 0, y: 0, w: 100, h: 100 };
+    var W = img.naturalWidth, H = img.naturalHeight;
+    return { x: c.x / 100 * W, y: c.y / 100 * H, w: c.w / 100 * W, h: c.h / 100 * H };
+  }
+  function clipCrop(plane, c) {
+    plane.style.clipPath = c ? 'inset(' + c.y + '% ' + (100 - c.x - c.w) + '% ' + (100 - c.y - c.h) + '% ' + c.x + '%)' : '';
+  }
+  // transform: { s, tx, ty } maps plane pixels to screen pixels.
+  function setT(n, t, ms, ease) {
+    n.style.transition = ms ? 'transform ' + ms + 'ms ' + (ease || 'var(--ease)') : 'none';
+    n.style.transform = 'translate3d(' + t.tx + 'px,' + t.ty + 'px,0) scale(' + t.s + ')';
+  }
+  function fitRect(r, a) { // largest scale where r fits inside area a, centred
+    var s = Math.min(a.w / r.w, a.h / r.h);
+    return { s: s, tx: a.x + (a.w - r.w * s) / 2 - r.x * s, ty: a.y + (a.h - r.h * s) / 2 - r.y * s };
+  }
+  function coverRect(r, cx, cy) { // smallest scale where r covers the screen, kept as close to (cx,cy) as the edges allow
+    var vw = innerWidth, vh = innerHeight, s = Math.max(vw / r.w, vh / r.h);
+    var tx = vw / 2 - cx * s, ty = vh / 2 - cy * s;
+    return { s: s, tx: Math.min(-r.x * s, Math.max(vw - (r.x + r.w) * s, tx)), ty: Math.min(-r.y * s, Math.max(vh - (r.y + r.h) * s, ty)) };
+  }
+  function scaleAbout(t, k) { // same view, k times closer to the screen centre
+    var vw = innerWidth, vh = innerHeight;
+    return { s: t.s * k, tx: vw / 2 - (vw / 2 - t.tx) * k, ty: vh / 2 - (vh / 2 - t.ty) * k };
+  }
+
+  /* =============== geometry per view =============== */
+  var curB = null;
+  function zonePx(z) {
+    var W = bImg.naturalWidth, H = bImg.naturalHeight;
+    return { x: z.rect.x / 100 * W, y: z.rect.y / 100 * H, w: z.rect.w / 100 * W, h: z.rect.h / 100 * H };
+  }
+  function zonesUnion() { // bounding box of every zone, in image pixels
+    var a = ZONES.map(zonePx), x0 = Math.min.apply(null, a.map(function (r) { return r.x; })), y0 = Math.min.apply(null, a.map(function (r) { return r.y; }));
+    var x1 = Math.max.apply(null, a.map(function (r) { return r.x + r.w; })), y1 = Math.max.apply(null, a.map(function (r) { return r.y + r.h; }));
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+  function buildingRest() {
+    var r = cropPx(bImg, D.building.crop), z = zonesUnion(), vw = innerWidth, vh = innerHeight;
+    if (portrait()) { // phones: fit all the zones across the screen and letterbox, instead of cropping them
+      var s = Math.min(Math.max(vw / r.w, vh / r.h), vw * 0.94 / z.w);
+      return { s: s, tx: vw / 2 - (z.x + z.w / 2) * s, ty: vh * 0.4 - (z.y + z.h / 2) * s };
+    }
+    return coverRect(r, r.x + r.w / 2, r.y + r.h / 2);
+  }
+  function zoomT(z) { // camera pushed into a zone
+    var r = zonePx(z), rest = buildingRest(), vw = innerWidth, vh = innerHeight;
+    var fit = fitRect(r, { x: vw * .1, y: vh * .12, w: vw * .8, h: vh * .76 });
+    var s = Math.max(rest.s * 1.5, Math.min(fit.s, rest.s * 2.6)), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    var c = cropPx(bImg, D.building.crop); // never pan past the cropped photo, or its edge shows
+    return { s: s, tx: Math.min(-c.x * s, Math.max(vw - (c.x + c.w) * s, vw / 2 - cx * s)), ty: Math.min(-c.y * s, Math.max(vh - (c.y + c.h) * s, vh / 2 - cy * s)) };
+  }
+  function unitRest(u) { // plan resting spot: left of the info panel, or the top of a phone
+    var r = cropPx(uImg, u.plan.crop), vw = innerWidth, vh = innerHeight, a;
+    if (portrait() || vw <= 820) a = { x: 8, y: 66, w: vw - 16, h: vh * 0.46 - 66 };
+    else a = { x: 16, y: 76, w: vw - 410 - 40, h: vh - 76 - 44 };
+    return fitRect(r, a);
+  }
+  function unitFrame(u) { var r = cropPx(uImg, u.plan.crop); return coverRect(r, r.x + r.w / 2, r.y + r.h / 2); }
+  var photoCrop = function () { return D.viewer && D.viewer.photoCrop; };
+  function sizeRoom() { sizePlane(rPlane, rImg); clipCrop(rPlane, photoCrop()); }
+  function roomFit() {
+    var r = cropPx(rImg, photoCrop()), vw = innerWidth, vh = innerHeight, s, tx, ty;
+    if (portrait()) { // phones: fit the width (letterboxed) rather than cropping a landscape photo to a strip
+      s = vw / r.w; tx = (vw - r.w * s) / 2 - r.x * s; ty = vh * 0.36 - r.h * s / 2 - r.y * s;
+    } else {
+      s = Math.max(vw / r.w, vh / r.h); tx = (vw - r.w * s) / 2 - r.x * s; ty = (vh - r.h * s) / 2 - r.y * s;
+    }
+    return { s: s, tx: tx, ty: ty };
+  }
+  var syncDots = function (t) { dotsEl.style.setProperty('--inv', 1 / t.s); };
+
+  /* =============== clips (optional) =============== */
+  var blobs = {};
+  function warm(src) {
+    if (!src || reduce) return null;
+    if (!blobs[src]) blobs[src] = fetch(src).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(URL.createObjectURL).catch(function () { return null; });
+    return blobs[src];
+  }
+  var clipFor = function (key) { return CLIPS[key] || null; };
+  async function playClip(src, rate) {
+    if (!src || reduce) return false;
+    var url = await warm(src); if (!url) return false;
+    clip.src = url; clip.playbackRate = clip.defaultPlaybackRate = rate || 1.2;
+    try {
+      await new Promise(function (res, rej) { clip.oncanplay = res; clip.onerror = rej; clip.load(); });
+      clip.currentTime = 0; await clip.play();
+    } catch (err) { return false; }
+    show(clip);
+    await new Promise(function (res) { clip.onended = res; });
+    return true;
+  }
+  var endClip = function () { hide(clip); clip.pause(); };
+
+  /* =============== building: zones, hover card =============== */
+  var NS = 'http://www.w3.org/2000/svg';
+  function buildZones() {
+    var W = bImg.naturalWidth, H = bImg.naturalHeight;
+    zonesEl.setAttribute('viewBox', '0 0 ' + W + ' ' + H); zonesEl.setAttribute('preserveAspectRatio', 'none');
+    zonesEl.innerHTML = '';
+    ZONES.forEach(function (z) {
+      var r = zonePx(z), n = document.createElementNS(NS, 'rect');
+      n.setAttribute('x', r.x); n.setAttribute('y', r.y); n.setAttribute('width', r.w); n.setAttribute('height', r.h);
+      n.setAttribute('rx', 6); n.setAttribute('class', 'zone'); n.setAttribute('tabindex', '0'); n.setAttribute('role', 'button');
+      n.setAttribute('aria-label', 'Explore ' + z.label);
+      n.addEventListener('pointermove', function (e) { if (e.pointerType !== 'touch' && state.view === 'building' && !state.busy) setHover(z); });
+      n.addEventListener('focus', function () { if (state.view === 'building' && n.matches(':focus-visible')) setHover(z); }); // keyboard only: a tap also focuses, and would count as the first of two taps
+      n.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); enterUnit(z); } });
+      n.addEventListener('click', function () {
+        if (state.view !== 'building' || state.busy) return;
+        if (coarse && state.hover !== z) { setHover(z); return; } // touch: first tap selects, second enters
+        enterUnit(z);
+      });
+      z.el = n; zonesEl.appendChild(n);
+    });
+  }
+  var unitField = function (u, k) { return u[k] !== undefined ? u[k] : D.property[k]; };
+  function specLine(u) { return unitField(u, 'beds') + ' Bed · ' + unitField(u, 'baths') + ' Bath · ' + Number(unitField(u, 'sqft')).toLocaleString() + ' SF'; }
+  function statusClass(s) { s = String(s || '').toLowerCase(); return s === 'sold' ? ' sold' : (s === 'pending' || s === 'reserved' || s === 'hold') ? ' hold' : ''; }
+
+  function showTag(z) {
+    var u = UNITS[z.unit];
+    $('ztEyebrow').textContent = D.property.address;
+    $('ztTitle').textContent = z.label || u.name;
+    $('ztSpec').textContent = specLine(u);
+    var st = $('ztStatus'); st.textContent = unitField(u, 'status') || 'Available'; st.className = 'pill' + statusClass(unitField(u, 'status'));
+    $('ztPrice').textContent = money(unitField(u, 'price'));
+    $('ztEnter').textContent = 'Enter ' + (z.label || u.name);
+    if (!portrait() && curB) {
+      var r = zonePx(z), x = (r.x + r.w) * curB.s + curB.tx + 14, y = (r.y + r.h / 2) * curB.s + curB.ty - 90;
+      if (x + 290 > innerWidth - 12) x = r.x * curB.s + curB.tx - 290 - 14; // no room on the right: sit left of the zone
+      x = Math.max(12, Math.min(x, innerWidth - 302)); y = Math.max(70, Math.min(y, innerHeight - 260));
+      tag.style.left = x + 'px'; tag.style.top = y + 'px';
+    }
+    tag.classList.add('on');
+  }
+  function setHover(z) {
+    if (state.hover === z) return;
+    if (state.hover) state.hover.el.classList.remove('on');
+    state.hover = z;
+    if (z) { z.el.classList.add('on'); showTag(z); } else tag.classList.remove('on');
+  }
+  $('ztEnter').addEventListener('click', function () { if (state.hover) enterUnit(state.hover); });
+  var leaveTimer = null;
+  var armLeave = function () { if (ZONES.length < 2 || coarse) return; clearTimeout(leaveTimer); leaveTimer = setTimeout(function () { if (state.view === 'building' && !state.busy) setHover(null); }, 350); };
+  var cancelLeave = function () { clearTimeout(leaveTimer); };
+  zonesEl.addEventListener('pointerleave', armLeave);
+  tag.addEventListener('pointerenter', cancelLeave);
+  tag.addEventListener('pointerleave', armLeave);
+  // the overlay spans the whole photo, so pointer-over-empty-space (not a zone) is what counts as leaving
+  zonesEl.addEventListener('pointermove', function (e) { if (e.target === zonesEl) armLeave(); else cancelLeave(); });
+  bLayer.addEventListener('click', function (e) { if (e.target === bLayer || e.target === bImg) { if (ZONES.length > 1) setHover(null); } });
+
+  /* =============== unit UI =============== */
+  function buildUnitUI(u, z) {
+    var P = D.property;
+    $('pEyebrow').textContent = [unitField(u, 'status'), P.type, P.mls && 'MLS #' + P.mls].filter(Boolean).join(' · ');
+    $('pTitle').textContent = u.name || z.label;
+    var sp = $('pSpecs'); sp.innerHTML = '';
+    [[unitField(u, 'beds'), 'Bedrooms'], [unitField(u, 'baths'), 'Baths'], [Number(unitField(u, 'sqft')).toLocaleString(), 'Sq Ft']].forEach(function (s) {
+      var d = el('div'); d.appendChild(el('strong', '', s[0])); d.appendChild(el('span', '', s[1])); sp.appendChild(d);
+    });
+    $('pPrice').textContent = money(unitField(u, 'price'));
+    $('pCopy').textContent = (u.copy || P.blurb || '') + (P.hoa ? ' HOA ' + money(P.hoa) + '/mo.' : '');
+    var link = $('pLink'); if (P.url) { link.href = P.url; link.hidden = false; } else link.hidden = true;
+
+    var list = $('pRooms'); list.innerHTML = ''; dotsEl.innerHTML = '';
+    var W = uImg.naturalWidth, H = uImg.naturalHeight;
+    u.rooms.forEach(function (r) {
+      var b = el('button'); b.type = 'button';
+      b.appendChild(el('span', '', r.name));
+      b.appendChild(el('small', '', r.size || (r.plan ? '' : 'Outdoors') + ' · ' + r.photos.length + ' photo' + (r.photos.length > 1 ? 's' : '')));
+      b.addEventListener('click', function () { enterRoom(r); });
+      list.appendChild(b);
+      if (!r.plan) return;
+      var d = el('div', 'dot');
+      d.style.left = r.plan.x / 100 * W + 'px'; d.style.top = r.plan.y / 100 * H + 'px';
+      var db = el('button'); db.type = 'button'; db.setAttribute('aria-label', 'Go to ' + r.name);
+      db.addEventListener('click', function () { enterRoom(r); });
+      d.appendChild(db); d.appendChild(el('span', 'dl', r.name));
+      b.addEventListener('pointerenter', function () { d.classList.add('hot'); });
+      b.addEventListener('pointerleave', function () { d.classList.remove('hot'); });
+      dotsEl.appendChild(d);
+    });
+  }
+  function showDots(stagger) { [].forEach.call(dotsEl.children, function (d, i) { setTimeout(function () { d.classList.add('on'); }, stagger * i); }); }
+  var hideDots = function () { [].forEach.call(dotsEl.children, function (d) { d.classList.remove('on'); }); };
+  var panelOn = function (on) { panel.classList.toggle('on', on); panel.setAttribute('aria-hidden', on ? 'false' : 'true'); };
+  var barOn = function (on) { roomBar.classList.toggle('on', on); roomBar.setAttribute('aria-hidden', on ? 'false' : 'true'); };
+
+  async function prepareUnit(u) {
+    await loadImg(uImg, u.plan.image);
+    sizePlane(uPlane, uImg); clipCrop(uPlane, u.plan.crop);
+    masksEl.innerHTML = '';
+    (u.plan.mask || []).forEach(function (m) {
+      var d = el('div'); d.style.left = m.x + '%'; d.style.top = m.y + '%'; d.style.width = m.w + '%'; d.style.height = m.h + '%'; masksEl.appendChild(d);
+    });
+  }
+
+  /* =============== transitions =============== */
+  async function enterUnit(z) {
+    if (state.busy) return;
+    state.busy = true; state.zone = z; var u = UNITS[z.unit]; state.unit = u;
+    setHover(null); tag.classList.remove('on');
+    app.dataset.view = 'zoom';
+    var ready = prepareUnit(u);
+    u.rooms.forEach(function (r) { preload(r.photos[0].src); });
+    warm((clipFor(u.id + '_enter') || {}).rev);
+    u.rooms.forEach(function (r) { warm((clipFor(u.id + '_' + r.id) || {}).src); });
+
+    // 1) camera pushes into the zone
+    var t = zoomT(z); z.el.classList.add('on');
+    setT(bPlane, t, reduce ? 0 : 1100); curB = t;
+    await wait(reduce ? 0 : 1050);
+    z.el.classList.remove('on');
+    await ready; buildUnitUI(u, z);
+
+    // 2) fly-through clip if the listing has one, else a soft dive into the plan
+    var ec = clipFor(u.id + '_enter'), rest = unitRest(u);
+    var played = await playClip(ec && ec.src, ec && ec.rate);
+    if (played) {
+      setT(uPlane, unitFrame(u)); uLayer.style.transition = 'none'; uLayer.style.opacity = 1; show(uLayer); hide(bLayer); endClip();
+      uPlane.getBoundingClientRect(); setT(uPlane, rest, reduce ? 0 : 900);
+    } else {
+      setT(uPlane, scaleAbout(rest, 1.35));
+      uLayer.style.transition = 'none'; uLayer.style.opacity = 0; show(uLayer);
+      fade(uLayer, 1, 800);
+      setT(uPlane, rest, reduce ? 0 : 1300, 'var(--ease-out)');
+      await wait(reduce ? 0 : 900); hide(bLayer);
+    }
+    syncDots(rest);
+    app.dataset.view = 'unit'; state.view = 'unit';
+    panelOn(true); showDots(120);
+    state.busy = false;
+  }
+
+  async function enterRoom(r, fromRoom) {
+    if (state.busy) return;
+    state.busy = true; var u = state.unit; state.room = r; state.idx = 0;
+    var ph = r.photos[0];
+    await loadImg(rImg, ph.src); sizeRoom(); rImg.classList.remove('swap');
+    warm((clipFor(u.id + '_' + r.id) || {}).rev);
+    panelOn(false); barOn(false); hideDots();
+    var rc = clipFor(u.id + '_' + r.id), rf = roomFit();
+
+    if (fromRoom || !r.plan || state.view === 'room') {
+      // switching rooms (or a room with no hotspot): dip to black, swap, come back
+      flash.classList.add('on'); await wait(reduce ? 0 : 350);
+      setT(rPlane, rf); rLayer.style.transition = 'none'; rLayer.style.opacity = 1; show(rLayer); hide(uLayer);
+      flash.classList.remove('on');
+    } else {
+      var played = rc && rc.src && !reduce ? await playClip(rc.src, rc.rate) : false;
+      if (played) {
+        setT(rPlane, scaleAbout(rf, 1)); rLayer.style.transition = 'none'; rLayer.style.opacity = 1; show(rLayer); hide(uLayer); endClip();
+      } else {
+        // dive toward the hotspot while the room photo settles in
+        var base = unitRest(u), k = 2.6, W = uImg.naturalWidth, H = uImg.naturalHeight;
+        var px = r.plan.x / 100 * W, py = r.plan.y / 100 * H;
+        setT(uPlane, { s: base.s * k, tx: innerWidth / 2 - px * base.s * k, ty: innerHeight / 2 - py * base.s * k }, reduce ? 0 : 1000);
+        setT(rPlane, scaleAbout(rf, 1.12));
+        await wait(reduce ? 0 : 550);
+        rLayer.style.transition = 'none'; rLayer.style.opacity = 0; show(rLayer); fade(rLayer, 1, 600);
+        setT(rPlane, rf, reduce ? 0 : 1400, 'var(--ease-out)');
+        await wait(reduce ? 0 : 650);
+        hide(uLayer); setT(uPlane, unitRest(u));
+      }
+    }
+    buildRoomUI(u, r); setPhoto(0, true);
+    barOn(true); app.dataset.view = 'room'; state.view = 'room';
+    state.busy = false;
+  }
+
+  function buildRoomUI(u, r) {
+    $('rbFloor').textContent = D.property.address + ' · ' + (u.name || '');
+    $('rbRoom').textContent = r.name + (r.size ? ' · ' + r.size : '');
+    var chips = $('rbChips'); chips.innerHTML = '';
+    u.rooms.forEach(function (x) {
+      var b = el('button', '', x.name); b.type = 'button';
+      if (x === r) b.setAttribute('aria-current', 'true');
+      b.addEventListener('click', function () { if (x !== state.room) enterRoom(x, true); });
+      chips.appendChild(b);
+    });
+    var th = $('thumbs'); th.innerHTML = '';
+    r.photos.forEach(function (p, i) {
+      var b = el('button'); b.type = 'button'; b.setAttribute('aria-label', 'Photo ' + (i + 1));
+      var im = el('img'); im.src = p.src; im.alt = ''; im.loading = 'lazy'; b.appendChild(im);
+      b.addEventListener('click', function () { setPhoto(i); });
+      th.appendChild(b);
+    });
+    var many = r.photos.length > 1; $('prev').hidden = $('next').hidden = !many; th.hidden = !many;
+  }
+
+  async function setPhoto(i, instant) {
+    var r = state.room, n = r.photos.length; state.idx = (i + n) % n;
+    var p = r.photos[state.idx];
+    if (!instant) { rImg.classList.add('swap'); await wait(200); }
+    await loadImg(rImg, p.src); sizeRoom(); setT(rPlane, roomFit());
+    rImg.alt = p.caption || r.name; rImg.classList.remove('swap');
+    $('rbCaption').textContent = (n > 1 ? (state.idx + 1) + ' / ' + n + ' · ' : '') + (p.caption || '');
+    [].forEach.call($('thumbs').children, function (b, k) {
+      if (k === state.idx) { b.setAttribute('aria-current', 'true'); b.scrollIntoView({ block: 'nearest', inline: 'center' }); } else b.removeAttribute('aria-current');
+    });
+  }
+
+  async function back() {
+    if (state.busy) return;
+    if (state.view === 'room') {
+      state.busy = true; var u = state.unit, r = state.room;
+      barOn(false);
+      var rev = (clipFor(u.id + '_' + r.id) || {}).rev;
+      var played = rev && !reduce ? await playClip(rev, 1.5) : false;
+      setT(uPlane, unitRest(u)); uLayer.style.transition = 'none'; uLayer.style.opacity = 1; show(uLayer);
+      if (played) { hide(rLayer); endClip(); }
+      else { fade(rLayer, 0, reduce ? 0 : 600); await wait(reduce ? 0 : 600); hide(rLayer); }
+      app.dataset.view = 'unit'; state.view = 'unit';
+      panelOn(true); showDots(100); state.busy = false;
+    } else if (state.view === 'unit') {
+      state.busy = true; var z = state.zone, u2 = state.unit;
+      panelOn(false); hideDots();
+      var ec = clipFor(u2.id + '_enter'), rev2 = ec && ec.rev;
+      curB = zoomT(z); setT(bPlane, curB); bLayer.style.opacity = ''; show(bLayer);
+      var played2 = rev2 && !reduce ? await playClip(rev2, 1.5) : false;
+      if (played2) { hide(uLayer); endClip(); }
+      else { fade(uLayer, 0, reduce ? 0 : 700); await wait(reduce ? 0 : 700); hide(uLayer); }
+      curB = buildingRest(); setT(bPlane, curB, reduce ? 0 : 1200);
+      await wait(reduce ? 0 : 1200);
+      app.dataset.view = 'building'; state.view = 'building';
+      if (ZONES.length === 1) setHover(ZONES[0]);
+      state.busy = false;
+    }
+  }
+
+  /* =============== layout, intro, wiring =============== */
+  function relayout() {
+    if (!D) return;
+    if (state.view === 'building') { curB = buildingRest(); setT(bPlane, curB); }
+    else if (state.zone) { curB = zoomT(state.zone); setT(bPlane, curB); }
+    if (state.unit && uImg.naturalWidth) {
+      var rest = unitRest(state.unit); if (state.view === 'unit') { setT(uPlane, rest); syncDots(rest); }
+    }
+    if (state.view === 'room' && rImg.naturalWidth) setT(rPlane, roomFit());
+    if (state.hover) showTag(state.hover);
+  }
+  addEventListener('resize', relayout);
+
+  document.addEventListener('click', function (e) { if (e.target.closest('[data-action="back"]')) back(); });
+  $('prev').addEventListener('click', function () { setPhoto(state.idx - 1); });
+  $('next').addEventListener('click', function () { setPhoto(state.idx + 1); });
+  $('navEmbed').addEventListener('click', function () { $('embedFrame').src = D.tour.embedUrl; $('embed').hidden = false; });
+  $('embedClose').addEventListener('click', function () { $('embed').hidden = true; $('embedFrame').src = 'about:blank'; });
+  addEventListener('keydown', function (e) {
+    if (!$('embed').hidden) { if (e.key === 'Escape') $('embedClose').click(); return; }
+    if (state.view === 'room' && !state.busy) {
+      if (e.key === 'ArrowLeft') setPhoto(state.idx - 1); else if (e.key === 'ArrowRight') setPhoto(state.idx + 1);
+    }
+    if (e.key === 'Escape') back();
+  });
+  (function () { // swipe between photos
+    var x0 = null;
+    rLayer.addEventListener('pointerdown', function (e) { x0 = e.clientX; });
+    rLayer.addEventListener('pointerup', function (e) {
+      if (x0 === null || state.view !== 'room') return; var dx = e.clientX - x0; x0 = null;
+      if (Math.abs(dx) > 50) setPhoto(state.idx + (dx < 0 ? 1 : -1));
+    });
+  })();
+
+  async function intro() {
+    if (reduce) { if (ZONES.length === 1) setHover(ZONES[0]); return; }
+    var t = buildingRest();
+    setT(bPlane, scaleAbout(t, 1.07)); bPlane.getBoundingClientRect();
+    setT(bPlane, t, 2600, 'var(--ease-out)'); curB = t;
+    await wait(1500);
+    ZONES.forEach(function (z, i) { setTimeout(function () { if (!state.hover && state.view === 'building') { z.el.classList.add('scan'); setTimeout(function () { z.el.classList.remove('scan'); }, 420); } }, i * 120); });
+    await wait(700);
+    if (ZONES.length === 1 && state.view === 'building' && !state.busy) setHover(ZONES[0]);
+    if (state.view === 'building') requestAnimationFrame(function () { if (state.hover) showTag(state.hover); });
+  }
+
+  async function start() {
+    var P = D.property, A = D.agent, V = D.viewer || {};
+    if (D.theme && D.theme.accent) document.documentElement.style.setProperty('--accent', D.theme.accent);
+    document.title = P.address + ', ' + P.city + ' · Tour';
+    $('brandName').textContent = A.name; $('brandSub').textContent = [A.title, A.brokerage].filter(Boolean).join(' · ');
+    $('hintText').textContent = coarse ? (V.hintTouch || 'Tap the home to explore') : (V.hint || 'Hover the home to explore');
+    $('foot').textContent = D.disclaimer || (A.name + ' · ' + A.brokerage);
+    var T = D.tour || {};
+    if (T.walkthroughUrl) { var w = $('navWalk'); w.href = T.walkthroughUrl; w.hidden = false; }
+    if (T.embedUrl) $('navEmbed').hidden = false;
+
+    Object.keys(D.units).forEach(function (k) { UNITS[k] = D.units[k]; UNITS[k].id = k; });
+    ZONES = D.building.zones.slice(); CLIPS = D.clips || {};
+    bImg.alt = D.building.alt || ''; await loadImg(bImg, D.building.image);
+    sizePlane(bPlane, bImg); clipCrop(bPlane, D.building.crop); buildZones();
+    curB = buildingRest(); setT(bPlane, curB);
+    // warm the first unit's clip while the intro plays
+    ZONES.forEach(function (z) { warm((clipFor(z.unit + '_enter') || {}).src); preload(UNITS[z.unit].plan.image); });
+    intro();
+  }
+
+  /* =============== boot =============== */
+  function report(v, a) {
+    var box = $('issues'), ok = $('valid');
+    var lines = v.errors.map(function (m) { return '✗ ' + m; }).concat(v.warnings.map(function (m) { return '! ' + m; }))
+      .concat(a ? a.missing.map(function (m) { return '✗ file failed to load: ' + m; }) : []);
+    if (lines.length) {
+      box.innerHTML = ''; box.appendChild(el('b', '', 'Template validation: ' + lines.length + ' issue(s)'));
+      lines.forEach(function (l) { box.appendChild(el('div', '', l)); }); box.hidden = false;
+    } else if (a) {
+      ok.textContent = '✓ listing.json valid · ' + ZONES.length + ' zone · ' + Object.keys(UNITS).length + ' unit · ' + a.images + ' images' + (a.clips ? ' · ' + a.clips + ' clips' : '');
+      ok.hidden = false;
+    }
+  }
+
+  fetch(DATA_URL).then(function (r) { if (!r.ok) throw new Error(DATA_URL + ' → HTTP ' + r.status); return r.json(); }).then(function (d) {
+    D = d; var v = validate(d);
+    if (v.errors.length) { report(v); return; }
+    start().then(function () {
+      return checkAssets(d).then(function (a) { report(v, a); window.__templateReady = { errors: v.errors, warnings: v.warnings, missing: a.missing, images: a.images, clips: a.clips }; });
+    });
+  }).catch(function (err) {
+    report({ errors: ['Could not load listing data: ' + err.message + '. Serve over http (python3 -m http.server), not file://'], warnings: [] });
+  });
+
+  window.__template = { validate: validate, state: state };
+})();
