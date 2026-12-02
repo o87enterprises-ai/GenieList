@@ -21,6 +21,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 | Borders, watermark | row/column statistics, OCR of the corners | `photoCrop` overlap with the hand-built crop 0.98 |
 | Read the plan | OCR (RapidOCR) of room labels + printed sizes | 7/7 rooms, 7/7 names, 7/7 sizes (1 repaired, flagged for review) |
 | Hotspots | label position + a fixed offset below the size line | 6/7 within 6 points of the hand-placed ones; the 7th (hall) is a judgement call |
+| 3D model of the unit | `geometry.py`: thick dark bars in the plan are walls (thin strokes are text), gaps along walls are bridged to find the floor | 44 wall boxes + 59 floor boxes for the sample plan; floor covers 71% of the plan area. If too little floor or too few walls are found the model is left out and flagged |
 | Photos -> rooms | CLIP zero-shot, prompt ensembles, low-margin photos flagged | 26/30 exact (27/30 counting outdoor vs outdoor) |
 | Building photo + unit zone | exterior shots ranked by CLIP; tries to read the street number from the facade to centre the zone | **Plate reading is unreliable**: found `1490` once on the original PNG, nothing on the JPEG samples. When it fails the zone is centred as a guess and flagged (`zone-guess`) for the agent to drag in the editor. The building photo choice (front-on shot) did not depend on it |
 
@@ -37,6 +38,12 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
   living, 06 hall) are judgement calls, so 26/30 is not 26/30 of "truth".
 - **Misses:** photos 08 and 10 (dining) land in the living room; photo 05 (foyer) too. The tool flags low-margin
   photos for review (`REVIEW:` lines) but does not catch all of them.
+
+## About the 3D model
+
+The model comes straight from the plan image: wall positions are only as accurate as the plan. It handles rectilinear
+plans (slanted or curved walls become staircases of boxes) and has no measurements, furniture, doors or windows. There is
+no ground truth for it, so the only check is that it looks like the plan; the sample matches by eye.
 
 ## Not built (and what that means for a product)
 

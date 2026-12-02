@@ -31,6 +31,7 @@ can add rendered fly-throughs the same way, one file per step.
 | `units{id}` | `name`, optional `beds/baths/sqft/price/status/copy` (each falls back to `property`), `plan`, `rooms[]` |
 | `units.*.plan` | `image`, `crop` (percent, trims the view), `mask[]` (percent rects painted white over artifacts), `note` |
 | `units.*.rooms[]` | `{id, name, size, plan:{x,y}\|null, photos:[{src,caption}]}`. `x`/`y` are percent of the plan image. `plan: null` = no hotspot (patio, grounds) but still listed |
+| `units.*.plan.model` | Optional 3D cutaway of the unit: `{size:[W,H], walls:[[x,y,w,h]...], floor:[[x,y,w,h]...]}`, rectangles in percent of the plan image. Made by `ingest/geometry.py`. With it (and WebGL) the unit view is a 3D model; without it the flat plan is used |
 | `clips{}` | Optional. Keys: `<unitId>_enter` and `<unitId>_<roomId>`. Values: `{src, rev, rate}` |
 | `tour.walkthroughUrl` / `tour.embedUrl` | "3D Walkthrough" link (any page that shows a 3D walkthrough) / "3D Scan" overlay (Matterport etc.) |
 
@@ -55,3 +56,16 @@ multi-unit listing needs: one `building.zones[]` entry and one `units{}` entry p
 plan, rooms, price and status (Active / Reserved / Sold), and hovering a zone shows that unit's card. On touch devices
 the first tap selects a zone and the second enters it. A tower works the same way, with one thin zone per floor.
 The validator warns if two zones overlap.
+
+## The 3D unit view
+
+`unit3d.js` builds a cutaway from `plan.model` with three.js r128 (`vendor/three.min.js`, MIT, licence alongside). The
+camera is a rig (look-at point, yaw, pitch, distance); every move is an animation of those four numbers:
+
+- entering the unit: the camera swoops down from overhead into a three-quarter view while the building fades out
+- entering a room: it glides toward that room, and the room's photo fades in over the last part of the move
+- coming back: it starts inside the room and pulls out to the model
+- drag the model to look around; hotspots float above the walls and follow it
+
+It is a bare cutaway (extruded walls, a wood floor, soft shadows), not a furnished render. Windows and doors are simply
+gaps in the walls. Without WebGL, or with `?flat=1`, or when the plan has no model, the tour falls back to the flat plan.

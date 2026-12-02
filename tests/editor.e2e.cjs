@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 const out=OUT;
 const U=BASE+'/editor/index.html';
 (async()=>{
-  const b=await chromium.launch(); const errs=[];
+  const b=await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); const errs=[];
   const ctx=await b.newContext({viewport:{width:1440,height:900}}); const p=await ctx.newPage();
   p.on('pageerror',e=>errs.push('pageerror '+e.message)); p.on('console',m=>m.type()==='error'&&errs.push('console '+m.text()));
   await p.goto(U); await p.waitForSelector('#steps .step');

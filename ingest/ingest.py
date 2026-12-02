@@ -17,6 +17,9 @@ import argparse, glob, json, os, re, sys
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # lets `import geometry` work even under python -I
+from geometry import plan_model
+
 PROMPTS = {  # several descriptions per class; their embeddings are averaged (standard CLIP prompt ensembling)
     'living': ['a photo of a living room with chairs, a lamp and carpet', 'a photo of a living room interior with a large window', 'a photo of a sitting room with armchairs and a side table'],
     'dining': ['a photo of a dining area with a small table and chairs', 'a photo of a dining table with chairs under a chandelier', 'a photo of a small dining nook next to a window'],
@@ -271,6 +274,17 @@ def build(photo_dir, meta, plan_path=None, prefix=''):
     # vertically: on this plan the arrow overlaps the corner of a wall, and a taller mask would erase it.
     px_, py_ = 1.5, 0.6
     masks = [dict(x=round(max(0, b['x'] - px_), 1), y=round(max(0, b['y'] - py_), 1), w=round(b['w'] + 2 * px_, 1), h=round(b['h'] + 2 * py_, 1)) for b in ui.values()]
+    # 3D cutaway: walls and floor read off the plan's own wall lines. If the result looks implausible, leave it out
+    # (the tour then shows the flat plan) and say so, rather than ship a broken model.
+    model, _ = plan_model(plan, plan_crop, masks)
+    crop_px = plan_crop['w'] / 100 * plan_crop['h'] / 100 * model['size'][0] * model['size'][1]
+    floor_share = model['stats']['floor_px'] / crop_px if crop_px else 0
+    plan_model_json = None
+    if model['stats']['wall_rects'] >= 4 and floor_share >= 0.25:
+        plan_model_json = {k: model[k] for k in ('size', 'walls', 'floor')}
+        report['notes'].append(f"3D model: {model['stats']['wall_rects']} wall boxes, {model['stats']['floor_rects']} floor boxes, floor covers {floor_share:.0%} of the plan area")
+    else:
+        flag('model-weak', 'plan', "The 3D model could not be built reliably from this plan (too little floor or too few walls found), so the tour will show the flat plan.")
     plan_rooms = read_plan(plan)
     if not plan_rooms:
         flag('plan-unreadable', 'plan', 'No room labels could be read from the plan', blocking=True)
@@ -333,7 +347,7 @@ def build(photo_dir, meta, plan_path=None, prefix=''):
         viewer=dict(photoCrop=photo_crop, hint='Hover the home to explore', hintTouch='Tap the home to explore'),
         building=dict(image=rel(hero), alt='Front of ' + meta['property']['address'], crop=photo_crop,
                       zones=[dict(unit=uid, label='Unit', rect=zone)]),
-        units={uid: dict(name='Unit', plan=dict(image=rel(plan), crop=plan_crop, mask=masks), rooms=rooms)},
+        units={uid: dict(name='Unit', plan=dict(image=rel(plan), crop=plan_crop, mask=masks, **({'model': plan_model_json} if plan_model_json else {})), rooms=rooms)},
         clips={}, tour=meta.get('tour', {'type': 'rooms'}),
         disclaimer='Rooms, sizes and hotspot positions were read from the floor plan by software. Photos are unaltered.')
     report['assign'] = {os.path.basename(f): dict(room=assign[f][0], p=round(assign[f][1], 2), margin=round(margin[f], 2)) for f in photos}

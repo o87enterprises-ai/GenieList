@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 const out=OUT;
 const q=process.argv[2]||'';
 (async()=>{
-  const b=await chromium.launch(); const errs=[];
+  const b=await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); const errs=[];
   const p=await b.newPage({viewport:{width:1440,height:860}});
   p.on('pageerror',e=>errs.push('pageerror '+e.message)); p.on('console',m=>m.type()==='error'&&errs.push('console '+m.text()));
   await p.goto(BASE+'/template/index.html'+q);
@@ -19,6 +19,7 @@ const q=process.argv[2]||'';
   await p.waitForTimeout(700); await p.screenshot({path:out+'a2-push.png'});
   await p.waitForTimeout(1100); await p.screenshot({path:out+'a3-dive-in.png'});
   await p.waitForFunction(()=>window.__template.state.view==='unit',{timeout:15000});
+  console.log('3D unit view:',await p.evaluate(()=>window.__template.is3d()),'| canvas present:',await p.evaluate(()=>!!document.querySelector('canvas.unit3d')));
   await p.waitForTimeout(1200); await p.screenshot({path:out+'a4-unit.png'});
   await p.click('.dot button[aria-label="Go to Kitchen"]');
   await p.waitForTimeout(900); await p.screenshot({path:out+'a5-room-dive.png'});

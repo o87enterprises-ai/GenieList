@@ -9,8 +9,8 @@ photos + floor plan --> ingest/  --> listing.json + review list --> editor/  -->
 
 | Folder | What it is | State |
 |---|---|---|
-| `template/` | The tour viewer. Plain HTML/CSS/JS, no build. Everything comes from one `listing.json`. Code transitions (push-in, dive, dissolve), optional per-step video clips, multi-unit, phone layouts | working |
-| `ingest/` | Prototype that builds `listing.json` from a folder of photos that includes the floor plan: reads rooms/sizes/hotspots from the plan (OCR), sorts photos into rooms (CLIP), finds borders/watermark/gallery arrows. Runs locally | prototype, scored on one listing |
+| `template/` | The tour viewer. Plain HTML/CSS/JS plus vendored three.js, no build. Everything comes from one `listing.json`. A 3D cutaway of the unit built from the real plan, with camera transitions between building, unit and room; optional per-step video clips; multi-unit; phone layouts; flat-plan fallback | working |
+| `ingest/` | Prototype that builds `listing.json` from a folder of photos that includes the floor plan: reads rooms/sizes/hotspots and the wall layout from the plan (OCR + image analysis), sorts photos into rooms (CLIP), finds borders/watermark/gallery arrows. Runs locally | prototype, scored on one listing |
 | `editor/` | Agent-facing editor: fix the unit zone, hotspots, room names/sizes and photo placement; preview at desktop/phone size; validate; export | working, no accounts yet |
 | `db/` | Accounts, tours, usage ledger and the free-use / trial / credit / subscription rules, as Postgres (Supabase) migrations with tests. See `docs/entitlements.md` | rules written and tested locally; not applied to any project yet |
 | `tests/` | Playwright smoke tests for the three tour modules above | working |

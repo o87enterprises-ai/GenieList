@@ -8,7 +8,8 @@
   ],
   "notes": [
     "plan found automatically: listing-32.jpg (p=1.00)",
-    "borders {'top': 2.3, 'bottom': 2.3, 'left': 0.7, 'right': 0.7}; gallery overlay {'left': {'x': 3.2, 'y': 48.5, 'w': 1.5, 'h': 3.2}, 'right': {'x': 95.4, 'y': 48.5, 'w': 1.5, 'h': 3.2}}; watermark ends at 5.9%"
+    "borders {'top': 2.3, 'bottom': 2.3, 'left': 0.7, 'right': 0.7}; gallery overlay {'left': {'x': 3.2, 'y': 48.5, 'w': 1.5, 'h': 3.2}, 'right': {'x': 95.4, 'y': 48.5, 'w': 1.5, 'h': 3.2}}; watermark ends at 5.9%",
+    "3D model: 44 wall boxes, 59 floor boxes, floor covers 71% of the plan area"
   ],
   "items": [
     {

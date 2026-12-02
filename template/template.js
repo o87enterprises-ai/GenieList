@@ -59,6 +59,12 @@
       var u = units[uid], t = 'units.' + uid;
       need(u.plan && u.plan.image, t + '.plan.image is required');
       if (u.plan && u.plan.crop) need(rectOk(u.plan.crop), t + '.plan.crop must have x, y, w, h from 0 to 100');
+      var mdl = u.plan && u.plan.model;
+      if (mdl) {
+        var okRects = function (a) { return Array.isArray(a) && a.every(function (q) { return Array.isArray(q) && q.length === 4 && q.every(function (n) { return typeof n === 'number' && n >= 0 && n <= 100; }); }); };
+        if (!(Array.isArray(mdl.size) && mdl.size.length === 2 && mdl.size[0] > 0 && mdl.size[1] > 0)) e.push(t + '.plan.model.size must be [width, height] in pixels');
+        else if (!okRects(mdl.walls) || !okRects(mdl.floor) || !mdl.floor.length) e.push(t + '.plan.model needs floor[] and walls[] as [x, y, w, h] rectangles from 0 to 100');
+      }
       ((u.plan && u.plan.mask) || []).forEach(function (m, i) { if (!rectOk(m)) e.push(t + '.plan.mask[' + i + '] needs x, y, w, h from 0 to 100'); });
       if (!Array.isArray(u.rooms) || !u.rooms.length) { e.push(t + '.rooms[] needs at least one room'); return; }
       var ids = {};
@@ -191,6 +197,21 @@
   }
   var syncDots = function (t) { dotsEl.style.setProperty('--inv', 1 / t.s); };
 
+  /* ---- the 3D cutaway, when the unit has a model and the browser has WebGL ---- */
+  var FORCE_FLAT = new URLSearchParams(location.search).get('flat') === '1';     // ?flat=1 forces the 2D plan
+  var g3 = function (u) { return u && u._3d; };
+  var uT = function (t, ms, ease) { if (!g3(state.unit)) setT(uPlane, t, ms, ease); };   // 2D plan moves only in 2D mode
+  var dotRefs = [];
+  function panelInset() { return (portrait() || innerWidth <= 820) ? { r: 0, b: Math.round(innerHeight * 0.52) } : { r: 410, b: 0 }; }
+  function placeDots() {                                                          // keep each hotspot on its room as the camera moves
+    var u = state.unit; if (!g3(u)) return;
+    dotRefs.forEach(function (d) {
+      var p = u._3d.project(d.room.plan.x, d.room.plan.y, 17);   // floats just above the wall tops so near walls never hide it
+      d.el.style.left = p.x + 'px'; d.el.style.top = p.y + 'px';
+    });
+  }
+  function fit3d(u) { var v = u._3d, i = panelInset(); v.resize(); v.setInset(i.r, i.b); }
+
   /* =============== clips (optional) =============== */
   var blobs = {};
   function warm(src) {
@@ -285,7 +306,7 @@
     $('pCopy').textContent = (u.copy || P.blurb || '') + (P.hoa ? ' HOA ' + money(P.hoa) + '/mo.' : '');
     var link = $('pLink'); if (P.url) { link.href = P.url; link.hidden = false; } else link.hidden = true;
 
-    var list = $('pRooms'); list.innerHTML = ''; dotsEl.innerHTML = '';
+    var list = $('pRooms'); list.innerHTML = ''; dotsEl.innerHTML = ''; dotRefs = [];
     var W = uImg.naturalWidth, H = uImg.naturalHeight;
     u.rooms.forEach(function (r) {
       var b = el('button'); b.type = 'button';
@@ -295,7 +316,7 @@
       list.appendChild(b);
       if (!r.plan) return;
       var d = el('div', 'dot');
-      d.style.left = r.plan.x / 100 * W + 'px'; d.style.top = r.plan.y / 100 * H + 'px';
+      if (g3(u)) dotRefs.push({ el: d, room: r }); else { d.style.left = r.plan.x / 100 * W + 'px'; d.style.top = r.plan.y / 100 * H + 'px'; }
       var db = el('button'); db.type = 'button'; db.setAttribute('aria-label', 'Go to ' + r.name);
       db.addEventListener('click', function () { enterRoom(r); });
       d.appendChild(db); d.appendChild(el('span', 'dl', r.name));
@@ -303,6 +324,7 @@
       b.addEventListener('pointerleave', function () { d.classList.remove('hot'); });
       dotsEl.appendChild(d);
     });
+    placeDots();
   }
   function showDots(stagger) { [].forEach.call(dotsEl.children, function (d, i) { setTimeout(function () { d.classList.add('on'); }, stagger * i); }); }
   var hideDots = function () { [].forEach.call(dotsEl.children, function (d) { d.classList.remove('on'); }); };
@@ -316,6 +338,14 @@
     (u.plan.mask || []).forEach(function (m) {
       var d = el('div'); d.style.left = m.x + '%'; d.style.top = m.y + '%'; d.style.width = m.w + '%'; d.style.height = m.h + '%'; masksEl.appendChild(d);
     });
+    // 3D cutaway if the plan has a model and WebGL works; otherwise the flat plan above is used
+    if (!u._3d && !u._3dFailed && u.plan.model && !FORCE_FLAT && window.Unit3D && Unit3D.supported()) {
+      try { u._3d = Unit3D.create(uLayer, u.plan.model); u._3d.onFrame(placeDots); } catch (e) { u._3d = null; u._3dFailed = true; }
+    }
+    var on3 = !!(u._3d && !FORCE_FLAT);
+    uLayer.classList.toggle('d3', on3); app.classList.toggle('d3', on3);
+    uImg.style.display = masksEl.style.display = on3 ? 'none' : '';
+    if (on3) { uPlane.style.width = '100%'; uPlane.style.height = '100%'; uPlane.style.transform = 'none'; uPlane.style.clipPath = ''; }
   }
 
   /* =============== transitions =============== */
@@ -339,7 +369,14 @@
     // 2) fly-through clip if the listing has one, else a soft dive into the plan
     var ec = clipFor(u.id + '_enter'), rest = unitRest(u);
     var played = await playClip(ec && ec.src, ec && ec.rate);
-    if (played) {
+    if (g3(u)) {
+      // the camera swoops down from overhead into a three-quarter view of the model
+      var v = u._3d; fit3d(u); v.interactive = false; v.setRig('top');
+      uLayer.style.transition = 'none'; uLayer.style.opacity = played ? 1 : 0; show(uLayer);
+      if (played) { hide(bLayer); endClip(); } else fade(uLayer, 1, 800);
+      await v.flyTo('rest', reduce ? 0 : 1600, v.ease.out);
+      hide(bLayer); v.interactive = true;
+    } else if (played) {
       setT(uPlane, unitFrame(u)); uLayer.style.transition = 'none'; uLayer.style.opacity = 1; show(uLayer); hide(bLayer); endClip();
       uPlane.getBoundingClientRect(); setT(uPlane, rest, reduce ? 0 : 900);
     } else {
@@ -349,7 +386,7 @@
       setT(uPlane, rest, reduce ? 0 : 1300, 'var(--ease-out)');
       await wait(reduce ? 0 : 900); hide(bLayer);
     }
-    syncDots(rest);
+    if (!g3(u)) syncDots(rest);
     app.dataset.view = 'unit'; state.view = 'unit';
     panelOn(true); showDots(120);
     state.busy = false;
@@ -373,17 +410,27 @@
       var played = rc && rc.src && !reduce ? await playClip(rc.src, rc.rate) : false;
       if (played) {
         setT(rPlane, scaleAbout(rf, 1)); rLayer.style.transition = 'none'; rLayer.style.opacity = 1; show(rLayer); hide(uLayer); endClip();
+      } else if (g3(u)) {
+        // fly the camera into the room while its photo fades in over the last part of the move
+        var vv = u._3d; vv.interactive = false;
+        var fly = vv.flyTo(vv.presets.room(r.plan), reduce ? 0 : 1400, vv.ease.inOut);
+        setT(rPlane, scaleAbout(rf, 1.08));
+        await wait(reduce ? 0 : 700);
+        rLayer.style.transition = 'none'; rLayer.style.opacity = 0; show(rLayer); fade(rLayer, 1, 600);
+        setT(rPlane, rf, reduce ? 0 : 1200, 'var(--ease-out)');
+        await Promise.all([fly, wait(reduce ? 0 : 650)]);
+        hide(uLayer);
       } else {
         // dive toward the hotspot while the room photo settles in
         var base = unitRest(u), k = 2.6, W = uImg.naturalWidth, H = uImg.naturalHeight;
         var px = r.plan.x / 100 * W, py = r.plan.y / 100 * H;
-        setT(uPlane, { s: base.s * k, tx: innerWidth / 2 - px * base.s * k, ty: innerHeight / 2 - py * base.s * k }, reduce ? 0 : 1000);
+        uT({ s: base.s * k, tx: innerWidth / 2 - px * base.s * k, ty: innerHeight / 2 - py * base.s * k }, reduce ? 0 : 1000);
         setT(rPlane, scaleAbout(rf, 1.12));
         await wait(reduce ? 0 : 550);
         rLayer.style.transition = 'none'; rLayer.style.opacity = 0; show(rLayer); fade(rLayer, 1, 600);
         setT(rPlane, rf, reduce ? 0 : 1400, 'var(--ease-out)');
         await wait(reduce ? 0 : 650);
-        hide(uLayer); setT(uPlane, unitRest(u));
+        hide(uLayer); uT(unitRest(u));
       }
     }
     buildRoomUI(u, r); setPhoto(0, true);
@@ -430,9 +477,15 @@
       barOn(false);
       var rev = (clipFor(u.id + '_' + r.id) || {}).rev;
       var played = rev && !reduce ? await playClip(rev, 1.5) : false;
-      setT(uPlane, unitRest(u)); uLayer.style.transition = 'none'; uLayer.style.opacity = 1; show(uLayer);
+      var retreat = null;
+      if (g3(u)) {                                                    // start inside the room, then pull back out to the model
+        fit3d(u); if (r.plan) u._3d.setRig(u._3d.presets.room(r.plan));
+        uLayer.style.transition = 'none'; uLayer.style.opacity = 1; show(uLayer);
+        retreat = u._3d.flyTo('rest', reduce ? 0 : 1200, u._3d.ease.inOut);
+      } else { setT(uPlane, unitRest(u)); uLayer.style.transition = 'none'; uLayer.style.opacity = 1; show(uLayer); }
       if (played) { hide(rLayer); endClip(); }
       else { fade(rLayer, 0, reduce ? 0 : 600); await wait(reduce ? 0 : 600); hide(rLayer); }
+      if (retreat) { await retreat; u._3d.interactive = true; }
       app.dataset.view = 'unit'; state.view = 'unit';
       panelOn(true); showDots(100); state.busy = false;
     } else if (state.view === 'unit') {
@@ -456,7 +509,8 @@
     if (!D) return;
     if (state.view === 'building') { curB = buildingRest(); setT(bPlane, curB); }
     else if (state.zone) { curB = zoomT(state.zone); setT(bPlane, curB); }
-    if (state.unit && uImg.naturalWidth) {
+    if (g3(state.unit)) { if (state.view === 'unit') fit3d(state.unit); }
+    else if (state.unit && uImg.naturalWidth) {
       var rest = unitRest(state.unit); if (state.view === 'unit') { setT(uPlane, rest); syncDots(rest); }
     }
     if (state.view === 'room' && rImg.naturalWidth) setT(rPlane, roomFit());
@@ -542,5 +596,5 @@
     report({ errors: ['Could not load listing data: ' + err.message + '. Serve over http (python3 -m http.server), not file://'], warnings: [] });
   });
 
-  window.__template = { validate: validate, state: state };
+  window.__template = { validate: validate, state: state, is3d: function () { return !!g3(state.unit); } };
 })();

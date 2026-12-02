@@ -6,10 +6,13 @@ template validation.
 ```
 npm i -D playwright && npx playwright install chromium     # once
 python3 -m http.server 8765 &                              # from the repo root
-node tests/template.e2e.js "?data=../ingest/out/listing.auto.json"   # building -> unit -> room -> back (2x), phone pass
-node tests/multiunit.e2e.js                                # three zones: hover, enter, status, phone tap-then-tap
-node tests/editor.e2e.js                                   # drag zone/hotspot, edit, move photos, validate, export, preview, reload
+node tests/template.e2e.cjs "?data=../ingest/out/listing.auto.json"   # building -> unit -> room -> back (2x), phone pass
+node tests/multiunit.e2e.cjs                                # three zones: hover, enter, status, phone tap-then-tap
+node tests/editor.e2e.cjs                                   # drag zone/hotspot, edit, move photos, validate, export, preview, reload
 ```
 
 `BASE` (default `http://localhost:8765`) and `OUT` (screenshots, default the OS temp dir) can be set in the environment.
+The 3D unit view needs WebGL; the scripts launch Chromium with software GL (`--use-angle=swiftshader`), so it renders in
+headless runs but slowly, and screenshots of tall WebGL canvases in phone emulation can come out blank (the canvas
+buffer is fine; use a `clip` of about 420 px for those).
 These are smoke tests, not assertions on every value; read the printed lines, especially after changing the editor.
