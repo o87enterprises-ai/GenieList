@@ -1,0 +1,20 @@
+== floor plan reading ==
+rooms found: 7/7   missing: none   extra: none
+room names exact: 7/7
+printed sizes read exactly: 7/7
+hotspot distance from hand-placed (percent of plan image): living 0.7, dining 0.1, kitchen 0.9, foyer 0.3, hall 14.6, bedroom 1.8, bath 1.6
+hotspots within 6 points of hand-placed: 6/7  (hand placement is a judgement call, so read this as "lands in the right room")
+
+== crops and masks ==
+photoCrop: IoU 0.98   auto {'x': 5.3, 'y': 6.5, 'w': 89.5, 'h': 90.6}   hand {'x': 5.5, 'y': 5.5, 'w': 89, 'h': 91}
+building.crop: IoU 0.94   auto {'x': 5.3, 'y': 6.5, 'w': 89.5, 'h': 90.6}   hand {'x': 8.5, 'y': 5, 'w': 86, 'h': 91.5}
+plan.crop: IoU 0.97   auto {'x': 0, 'y': 6.3, 'w': 97.9, 'h': 76.7}   hand {'x': 1.5, 'y': 6, 'w': 97, 'h': 77}
+gallery-arrow masks: auto found 2, hand has 2
+
+== photos -> rooms ==
+exact room match: 26/30   counting outdoor-vs-outdoor as right: 27/30
+mismatches: 08: living (hand: dining); 10: living (hand: dining); 05: living (hand: foyer)
+building photo: auto listing-31.jpg, hand listing-01.jpg
+
+== unit zone on the building photo ==
+zone centre auto (50,52) vs hand (62,53); IoU 0.48 (only comparable when both use the same building photo)

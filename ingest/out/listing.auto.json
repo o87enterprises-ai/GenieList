@@ -1,0 +1,288 @@
+{
+  "schemaVersion": 2,
+  "agent": {
+    "name": "Sample Agent",
+    "title": "REALTOR®",
+    "brokerage": "Sample Realty",
+    "phone": "555-0100",
+    "url": ""
+  },
+  "theme": {
+    "accent": "#c9922e"
+  },
+  "property": {
+    "mls": "355146663",
+    "status": "Active",
+    "address": "11490 SW Crown Dr #2",
+    "city": "King City",
+    "state": "OR",
+    "zip": "97224",
+    "price": 149900,
+    "beds": 1,
+    "baths": 1,
+    "sqft": 771,
+    "built": 1967,
+    "type": "Condo",
+    "hoa": 453,
+    "blurb": "A single-level 771 sq ft condo in the King City Civic Association — one bedroom, one bath, a new vinyl slider to a private patio, and a park-greenbelt view.",
+    "features": [
+      "Private patio + green space",
+      "55+ community: golf, pool, clubhouse",
+      "Carport available · park view",
+      "HOA covers water, sewer, cable, internet"
+    ],
+    "url": ""
+  },
+  "viewer": {
+    "photoCrop": {
+      "x": 5.3,
+      "y": 6.5,
+      "w": 89.5,
+      "h": 90.6
+    },
+    "hint": "Hover the home to explore",
+    "hintTouch": "Tap the home to explore"
+  },
+  "building": {
+    "image": "../samples/king-city/photos/listing-31.jpg",
+    "alt": "Front of 11490 SW Crown Dr #2",
+    "crop": {
+      "x": 5.3,
+      "y": 6.5,
+      "w": 89.5,
+      "h": 90.6
+    },
+    "zones": [
+      {
+        "unit": "u1",
+        "label": "Unit",
+        "rect": {
+          "x": 31.5,
+          "y": 29.8,
+          "w": 37,
+          "h": 44
+        }
+      }
+    ]
+  },
+  "units": {
+    "u1": {
+      "name": "Unit",
+      "plan": {
+        "image": "../samples/king-city/photos/listing-32.jpg",
+        "crop": {
+          "x": 0,
+          "y": 6.3,
+          "w": 97.9,
+          "h": 76.7
+        },
+        "mask": [
+          {
+            "x": 1.7,
+            "y": 47.9,
+            "w": 4.5,
+            "h": 4.4
+          },
+          {
+            "x": 93.9,
+            "y": 47.9,
+            "w": 4.5,
+            "h": 4.4
+          }
+        ]
+      },
+      "rooms": [
+        {
+          "id": "dining",
+          "name": "Dining Area",
+          "size": "7'10\" x 8'0\"",
+          "plan": {
+            "x": 14.2,
+            "y": 33.4
+          },
+          "photos": [
+            {
+              "src": "../samples/king-city/photos/listing-09.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-11.jpg"
+            }
+          ]
+        },
+        {
+          "id": "kitchen",
+          "name": "Kitchen",
+          "size": "10'7\" x 7'9\"",
+          "plan": {
+            "x": 36.5,
+            "y": 33.9
+          },
+          "photos": [
+            {
+              "src": "../samples/king-city/photos/listing-12.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-13.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-14.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-15.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-16.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-17.jpg"
+            }
+          ]
+        },
+        {
+          "id": "bedroom",
+          "name": "Bedroom",
+          "size": "14'3\" x 9'11\"",
+          "plan": {
+            "x": 67.1,
+            "y": 36.2
+          },
+          "photos": [
+            {
+              "src": "../samples/king-city/photos/listing-18.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-19.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-21.jpg"
+            }
+          ]
+        },
+        {
+          "id": "hall",
+          "name": "Hall",
+          "size": "3'5\" x 5'7\"",
+          "plan": {
+            "x": 68.6,
+            "y": 61.6
+          },
+          "photos": [
+            {
+              "src": "../samples/king-city/photos/listing-06.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-20.jpg"
+            }
+          ]
+        },
+        {
+          "id": "living",
+          "name": "Living Room",
+          "size": "18'9\" x 12'4\"",
+          "plan": {
+            "x": 27.1,
+            "y": 68.3
+          },
+          "photos": [
+            {
+              "src": "../samples/king-city/photos/listing-03.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-04.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-05.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-07.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-08.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-10.jpg"
+            }
+          ]
+        },
+        {
+          "id": "foyer",
+          "name": "Foyer",
+          "size": "6'2\" x 4'3\"",
+          "plan": {
+            "x": 57.7,
+            "y": 65.8
+          },
+          "photos": [
+            {
+              "src": "../samples/king-city/photos/listing-02.jpg"
+            }
+          ]
+        },
+        {
+          "id": "bath",
+          "name": "Bath",
+          "size": "9'1\" x 4'6\"",
+          "plan": {
+            "x": 80.7,
+            "y": 67.6
+          },
+          "photos": [
+            {
+              "src": "../samples/king-city/photos/listing-22.jpg"
+            }
+          ]
+        },
+        {
+          "id": "patio",
+          "name": "Patio",
+          "size": "",
+          "plan": null,
+          "photos": [
+            {
+              "src": "../samples/king-city/photos/listing-23.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-24.jpg"
+            }
+          ]
+        },
+        {
+          "id": "grounds",
+          "name": "Grounds",
+          "size": "",
+          "plan": null,
+          "photos": [
+            {
+              "src": "../samples/king-city/photos/listing-01.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-25.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-26.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-27.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-28.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-29.jpg"
+            },
+            {
+              "src": "../samples/king-city/photos/listing-30.jpg"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "clips": {},
+  "tour": {
+    "type": "rooms",
+    "walkthroughUrl": "",
+    "embedUrl": ""
+  },
+  "disclaimer": "Rooms, sizes and hotspot positions were read from the floor plan by software. Photos are unaltered."
+}

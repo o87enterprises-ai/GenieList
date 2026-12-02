@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Tour Editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Jost:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<div id="app" hidden>
+  <header class="bar">
+    <div class="who"><b id="hdTitle">Tour Editor</b><span id="hdSub"></span></div>
+    <div class="bar-actions">
+      <span id="hdStatus" class="status"></span>
+      <button class="btn ghost" id="btnPreview" type="button">Preview tour</button>
+      <button class="btn solid" id="btnExport" type="button">Download listing.json</button>
+    </div>
+  </header>
+
+  <div class="body">
+    <nav class="steps" id="steps" aria-label="Steps"></nav>
+    <main id="main" tabindex="-1"></main>
+  </div>
+
+  <div class="overlay" id="preview" hidden>
+    <div class="ov-bar">
+      <b>Preview</b>
+      <div class="seg" role="group" aria-label="Preview size">
+        <button type="button" data-size="desktop" aria-pressed="true">Desktop</button>
+        <button type="button" data-size="phone" aria-pressed="false">Phone</button>
+      </div>
+      <button class="btn ghost" id="pvClose" type="button">Close</button>
+    </div>
+    <div class="ov-stage"><iframe id="pvFrame" title="Tour preview"></iframe></div>
+  </div>
+
+  <div class="overlay" id="picker" hidden>
+    <div class="ov-bar"><b id="pkTitle">Choose a photo</b><button class="btn ghost" id="pkClose" type="button">Cancel</button></div>
+    <div class="pk-grid" id="pkGrid"></div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+<div id="boot" class="boot">Loading…</div>
+<script src="editor.js"></script>
+</body>
+</html>

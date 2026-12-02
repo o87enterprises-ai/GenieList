@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Listing Tour</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="template.css">
+</head>
+<body>
+<div id="app" data-view="building">
+
+  <!-- BUILDING: exterior with clickable unit zones -->
+  <section class="layer" id="bLayer">
+    <div class="plane" id="bPlane">
+      <img id="bImg" alt="" draggable="false">
+      <svg id="zones" aria-label="Units"></svg>
+    </div>
+  </section>
+
+  <!-- UNIT: floor plan with room hotspots -->
+  <section class="layer hidden" id="uLayer">
+    <div class="plane" id="uPlane">
+      <img id="uImg" alt="Floor plan" draggable="false">
+      <div id="masks"></div>
+      <div id="dots"></div>
+    </div>
+  </section>
+
+  <!-- ROOM: photo -->
+  <section class="layer hidden" id="rLayer">
+    <div class="plane" id="rPlane"><img id="rImg" alt="" draggable="false"></div>
+  </section>
+
+  <video id="clip" class="layer hidden" muted playsinline preload="auto"></video>
+  <div id="flash" class="layer"></div>
+
+  <!-- CHROME -->
+  <header class="top">
+    <div class="brand"><b id="brandName"></b><span id="brandSub"></span></div>
+    <nav class="nav">
+      <a id="navWalk" class="cta" href="#" hidden>3D Walkthrough</a>
+      <button id="navEmbed" class="cta" type="button" hidden>3D Scan</button>
+    </nav>
+  </header>
+
+  <div id="zoneTag" class="zone-tag" aria-live="polite">
+    <div class="zt-eyebrow" id="ztEyebrow"></div>
+    <div class="zt-title" id="ztTitle"></div>
+    <div class="zt-spec" id="ztSpec"></div>
+    <div class="zt-row"><span id="ztStatus" class="pill"></span><strong id="ztPrice"></strong></div>
+    <button id="ztEnter" class="btn solid" type="button">Enter</button>
+  </div>
+
+  <div id="hint" class="hint"><span class="hint-dot"></span><span id="hintText"></span></div>
+
+  <aside id="unitPanel" class="panel" aria-hidden="true">
+    <p class="eyebrow" id="pEyebrow"></p>
+    <h1 id="pTitle"></h1>
+    <div class="p-specs" id="pSpecs"></div>
+    <div class="p-price"><span>List price</span><strong id="pPrice"></strong></div>
+    <p class="p-copy" id="pCopy"></p>
+    <div class="p-rooms" id="pRooms"></div>
+    <div class="p-actions">
+      <button class="btn ghost" type="button" data-action="back">Back to building</button>
+      <a class="btn solid" id="pLink" target="_blank" rel="noopener" hidden>Full listing</a>
+    </div>
+  </aside>
+
+  <div id="roomBar" class="room-bar" aria-hidden="true">
+    <button class="nav-btn prev" id="prev" type="button" aria-label="Previous photo">‹</button>
+    <button class="nav-btn next" id="next" type="button" aria-label="Next photo">›</button>
+    <div class="rb-main">
+      <button class="btn ghost" type="button" data-action="back">Back to floor plan</button>
+      <div class="rb-title"><span id="rbFloor"></span><strong id="rbRoom"></strong><em id="rbCaption"></em></div>
+      <div class="rb-chips" id="rbChips"></div>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
+  </div>
+
+  <div class="embed" id="embed" hidden>
+    <button class="btn ghost" type="button" id="embedClose">Close</button>
+    <iframe id="embedFrame" title="3D scan" allow="fullscreen; xr-spatial-tracking" allowfullscreen></iframe>
+  </div>
+
+  <div class="issues" id="issues" hidden></div>
+  <div class="valid" id="valid" hidden></div>
+  <p class="disclaimer" id="foot"></p>
+</div>
+<script src="template.js"></script>
+</body>
+</html>

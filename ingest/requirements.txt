@@ -1,0 +1,5 @@
+# tested with: Python 3.12, numpy 2.5, Pillow 13, rapidocr-onnxruntime, fastembed 0.9.1 (CLIP ViT-B/32 ONNX weights download on first run)
+numpy
+pillow
+rapidocr-onnxruntime
+fastembed
