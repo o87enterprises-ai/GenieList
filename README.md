@@ -12,7 +12,8 @@ photos + floor plan --> ingest/  --> listing.json + review list --> editor/  -->
 | `template/` | The tour viewer. Plain HTML/CSS/JS, no build. Everything comes from one `listing.json`. Code transitions (push-in, dive, dissolve), optional per-step video clips, multi-unit, phone layouts | working |
 | `ingest/` | Prototype that builds `listing.json` from a folder of photos that includes the floor plan: reads rooms/sizes/hotspots from the plan (OCR), sorts photos into rooms (CLIP), finds borders/watermark/gallery arrows. Runs locally | prototype, scored on one listing |
 | `editor/` | Agent-facing editor: fix the unit zone, hotspots, room names/sizes and photo placement; preview at desktop/phone size; validate; export | working, no accounts yet |
-| `tests/` | Playwright smoke tests for the three above | working |
+| `db/` | Accounts, tours, usage ledger and the free-use / trial / credit / subscription rules, as Postgres (Supabase) migrations with tests. See `docs/entitlements.md` | rules written and tested locally; not applied to any project yet |
+| `tests/` | Playwright smoke tests for the three tour modules above | working |
 | `samples/king-city/` | A real active listing's photos (JPEG, 6 MB) used by the demos and tests | see note below |
 
 ## Try it
@@ -34,7 +35,7 @@ python3 -m http.server 8000        # from the repo root
 
 ## What's not built
 
-- Accounts, hosting a page per listing, billing, the one-free-use and free-trial rules.
+- Sign-in screens, taking payment, photo storage, and the public page per published tour. (The one-free-use, trial and credit rules exist in `db/` but are not connected to anything yet.)
 - A hosted vision model for captions and for the photo-to-room mix-ups (dining vs living, entry vs hall).
 - Ingest is tuned on one listing; generality is unproven. Reading the street number to place the unit zone is unreliable
   (worked once on a lossless PNG, not on the JPEGs), so the zone is usually a flagged guess the agent drags into place.
