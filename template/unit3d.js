@@ -141,7 +141,7 @@
       if (idleOn || idleRamp > 0.001) {                               // ease the sway in and out so starting or stopping never jerks
         var now = performance.now(), dt = Math.min(100, now - (idleLast || now)); idleLast = now;
         idleRamp = idleOn ? Math.min(1, idleRamp + dt / 1500) : Math.max(0, idleRamp - dt / 500);
-        idleOff = idleRamp * 0.1 * Math.sin((now - idleT0) / 1000 * TAU / 20);
+        idleOff = idleRamp * 0.07 * Math.sin((now - idleT0) / 1000 * TAU / 26);   // small and slow: hotspots must stay easy to tap
         dirty = true;
       } else idleOff = 0;
       if (dirty) { apply(); renderer.render(scene, camera); dirty = false; if (onFrame) onFrame(); }

@@ -9,7 +9,7 @@ const lum = img => { let s = 0, n = 0; for (let y = Math.floor(img.h * .12); y <
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 960, height: 560 } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto(BASE + '/template/index.html?data=../ingest/out/listing.auto.json'); await p.waitForFunction(() => window.__templateReady, { timeout: 25000 });
+  await p.goto(BASE + '/template/index.html?data=../ingest/out/listing.auto.json&check=1'); await p.waitForFunction(() => window.__templateReady, { timeout: 25000 });
   await p.waitForTimeout(3300); await p.click('#ztEnter'); await p.waitForFunction(() => window.__template.state.view === 'unit', { timeout: 40000 }); await p.waitForTimeout(800);
   await p.click('.p-rooms button:has-text("Kitchen")'); await p.waitForFunction(() => window.__template.state.view === 'room' && !window.__template.state.busy, null, { timeout: 40000 });
   await p.waitForTimeout(1200);

@@ -756,10 +756,15 @@
     }
   }
 
+  // Visitors never need this: ?check=1 fetches every image and clip to prove they exist, and shows the green "valid" pill.
+  // The tests and the editor's validation ask for it; a normal page view skips it (it would download every photo up front).
+  var CHECK = new URLSearchParams(location.search).get('check') === '1';
+
   fetch(DATA_URL).then(function (r) { if (!r.ok) throw new Error(DATA_URL + ' → HTTP ' + r.status); return r.json(); }).then(function (d) {
     D = d; var v = validate(d);
     if (v.errors.length) { report(v); return; }
     start().then(function () {
+      if (!CHECK) { window.__templateReady = { errors: v.errors, warnings: v.warnings, missing: [], images: 0, clips: 0, checked: false }; return; }
       return checkAssets(d).then(function (a) { report(v, a); window.__templateReady = { errors: v.errors, warnings: v.warnings, missing: a.missing, images: a.images, clips: a.clips }; });
     });
   }).catch(function (err) {

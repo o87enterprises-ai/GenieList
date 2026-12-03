@@ -12,7 +12,7 @@ const check = (label, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + lab
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 1280, height: 760 } }); const errs = [];
   p.on('pageerror', e => errs.push('pageerror ' + e.message));
-  await p.goto(BASE + '/template/index.html' + q); await p.waitForFunction(() => window.__templateReady, { timeout: 25000 });
+  await p.goto(BASE + '/template/index.html' + (q ? q + '&check=1' : '?check=1')); await p.waitForFunction(() => window.__templateReady, { timeout: 25000 });
   await p.waitForTimeout(3300); await p.click('#ztEnter');
   await p.waitForFunction(() => window.__template.state.view === 'unit', { timeout: 30000 }); await p.waitForTimeout(800);
   const is3d = await p.evaluate(() => window.__template.is3d());

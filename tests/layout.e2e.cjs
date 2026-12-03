@@ -8,7 +8,7 @@ const sizes = [[1440, 860, false], [1024, 768, false], [900, 700, false], [820, 
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); const fails = [];
   for (const [w, h, mob] of sizes) {
     const m = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: mob, isMobile: mob });
-    await m.goto(BASE + '/template/index.html?data=../ingest/out/listing.auto.json'); await m.waitForFunction(() => window.__templateReady, { timeout: 25000 }); await m.waitForTimeout(3300);
+    await m.goto(BASE + '/template/index.html?data=../ingest/out/listing.auto.json&check=1'); await m.waitForFunction(() => window.__templateReady, { timeout: 25000 }); await m.waitForTimeout(3300);
     await m.evaluate(() => document.getElementById('ztEnter').click());
     await m.waitForFunction(() => window.__template.state.view === 'unit', { timeout: 40000 }); await m.waitForTimeout(1500);
     const [l, t, r, bt] = await m.evaluate(() => { const q = document.getElementById('unitPanel').getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom]; });

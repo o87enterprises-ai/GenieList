@@ -3,7 +3,7 @@
 // usage: node tests/autoplay.e2e.cjs ["?data=../ingest/out/listing.auto.json"]
 const BASE = process.env.BASE || 'http://localhost:8765';
 const { chromium } = require('playwright');
-const q = (process.argv[2] || '?data=../ingest/out/listing.auto.json') + '&dwell=300';
+const q = (process.argv[2] || '?data=../ingest/out/listing.auto.json') + '&dwell=300&check=1';
 const fails = []; const check = (l, ok, x) => { console.log((ok ? 'ok   ' : 'FAIL ') + l + (x ? '  ' + x : '')); if (!ok) fails.push(l); };
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

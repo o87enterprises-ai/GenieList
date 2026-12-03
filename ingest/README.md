@@ -39,6 +39,11 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 - **Misses:** photos 08 and 10 (dining) land in the living room; photo 05 (foyer) too. The tool flags low-margin
   photos for review (`REVIEW:` lines) but does not catch all of them.
 
+## Photo resolution
+
+Ingest adds a review item when photos are narrower than 1600 px (the sample's are 1363 px). `webphotos.py` prepares photos for
+the web (see `template/README.md`, "Picture quality"); run it on the originals, not on already compressed copies.
+
 ## About the 3D model
 
 The model comes straight from the plan image: wall positions are only as accurate as the plan. It handles rectilinear

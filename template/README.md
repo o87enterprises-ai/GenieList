@@ -124,3 +124,19 @@ Nothing cuts, flashes or sits dead still:
 
 `tests/smooth.e2e.cjs` checks this: brightness through a photo change must not dip, the photo keeps drifting, and during an
 area change the camera arcs without stalling and the photo layers overlap with the camera move.
+
+## Picture quality
+
+The tour can only be as sharp as the photos it is given. The sample photos are 1363 px wide (they came from gallery
+screenshots), so on a large or retina screen they are stretched to about twice their size and look soft. Two things help:
+
+- **Start from the originals.** MLS photos are normally 2000-4000 px wide. `ingest` flags any photo narrower than 1600 px
+  (the editor shows it on the Photos step).
+- **Resize once, properly.** `python ingest/webphotos.py SRC_DIR DST_DIR` enlarges small photos (up to 2x, to about 2700 px)
+  with Lanczos resampling and a light sharpen, caps very large ones at 3200 px, and saves 4:4:4 progressive JPEG at
+  quality 90. On the sample this measured about +30% edge sharpness at normal pixel density and +24% on retina, against
+  the browser stretching the small file. It cannot add detail the photo does not contain. A higher JPEG quality on its own
+  made no difference, and neither did removing `will-change` from the photo layers. Keep the untouched originals.
+
+`?check=1` makes the page fetch every image and clip to prove they exist and show the green "valid" pill. It is off by
+default so a visitor's browser does not download every photo up front; the tests and the editor's validation turn it on.

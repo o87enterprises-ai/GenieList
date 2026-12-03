@@ -246,6 +246,12 @@ def build(photo_dir, meta, plan_path=None, prefix=''):
     idx = {f: i for i, f in enumerate(files)}
     arrs = {f: np.asarray(Image.open(f).convert('RGB')) for f in files}
 
+    # photo resolution: small sources look soft on large and high-density screens, and nothing downstream can fix that
+    narrow = sorted((arrs[f].shape[1], os.path.basename(f)) for f in photos if arrs[f].shape[1] < 1600)
+    if narrow:
+        flag('low-res', 'photos', f"{len(narrow)} of {len(photos)} photos are narrower than 1600 px (smallest {narrow[0][0]} px, {narrow[0][1]}). "
+             "They will look soft on large and retina screens. If you have the original full-size photos, use those.")
+
     # 2-3. gallery overlay, borders, watermark
     ui = gallery_ui([arrs[f] for f in photos])
     fr = [border_fractions(arrs[f]) for f in photos]

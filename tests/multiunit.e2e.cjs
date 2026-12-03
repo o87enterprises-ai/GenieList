@@ -5,7 +5,7 @@ const OUT = (process.env.OUT || require('os').tmpdir() + '/genielist-shots') + '
 require('fs').mkdirSync(OUT, { recursive: true });
 const { chromium } = require('playwright');
 const out=OUT;
-const U=BASE+'/template/index.html?data=multiunit.json';
+const U=BASE+'/template/index.html?data=multiunit.json&check=1';
 const st=(p,ex)=>p.evaluate(ex);
 (async()=>{
   const b=await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); const errs=[];

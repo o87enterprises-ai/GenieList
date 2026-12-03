@@ -1,5 +1,6 @@
 {
   "review": [
+    "31 of 31 photos are narrower than 1600 px (smallest 1363 px, listing-01.jpg). They will look soft on large and retina screens. If you have the original full-size photos, use those.",
     "listing-06.jpg: unsure between hall and living",
     "listing-10.jpg: unsure between living and hall",
     "listing-23.jpg: unsure between patio and foyer",
@@ -12,6 +13,12 @@
     "3D model: 44 wall boxes, 59 floor boxes, floor covers 71% of the plan area"
   ],
   "items": [
+    {
+      "id": "low-res:",
+      "type": "low-res",
+      "step": "photos",
+      "text": "31 of 31 photos are narrower than 1600 px (smallest 1363 px, listing-01.jpg). They will look soft on large and retina screens. If you have the original full-size photos, use those."
+    },
     {
       "id": "photo-unsure:listing-06.jpg",
       "type": "photo-unsure",
