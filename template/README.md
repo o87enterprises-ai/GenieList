@@ -69,3 +69,20 @@ camera is a rig (look-at point, yaw, pitch, distance); every move is an animatio
 
 It is a bare cutaway (extruded walls, a wood floor, soft shadows), not a furnished render. Windows and doors are simply
 gaps in the walls. Without WebGL, or with `?flat=1`, or when the plan has no model, the tour falls back to the flat plan.
+
+## Walking through the whole home
+
+In a room, **next** and **previous** (buttons, arrow keys, or swiping) move through that room's photos. On the last photo
+the button reads "Next: <area>"; pressing it:
+
+1. fades the photo out while the camera pulls back to the whole plan
+2. lights up the next area's hotspot for a beat
+3. zooms into that area while its photos fade in
+
+**Previous** retraces this, landing on the last photo of the earlier area. After the last area it loops to the first.
+Areas with no spot on the plan (patio, grounds) are entered with a dissolve instead of a zoom. The flat-plan fallback
+does the same with its 2D dive. Presses during a transition are ignored.
+
+The order is `units.*.tourOrder` (a list of room ids) if given. Otherwise it starts at the entry (the room whose id or
+name contains "foyer" or "entry", else the first one on the plan), always moves to the nearest room next so the camera
+never jumps across the plan, then ends with the areas that have no spot on the plan.

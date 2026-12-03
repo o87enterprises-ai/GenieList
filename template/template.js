@@ -59,6 +59,10 @@
       var u = units[uid], t = 'units.' + uid;
       need(u.plan && u.plan.image, t + '.plan.image is required');
       if (u.plan && u.plan.crop) need(rectOk(u.plan.crop), t + '.plan.crop must have x, y, w, h from 0 to 100');
+      if (u.tourOrder !== undefined) {
+        var known = (u.rooms || []).map(function (r) { return r.id; });
+        if (!Array.isArray(u.tourOrder) || u.tourOrder.some(function (id) { return known.indexOf(id) < 0; })) e.push(t + '.tourOrder must list ids of rooms in this unit');
+      }
       var mdl = u.plan && u.plan.model;
       if (mdl) {
         var okRects = function (a) { return Array.isArray(a) && a.every(function (q) { return Array.isArray(q) && q.length === 4 && q.every(function (n) { return typeof n === 'number' && n >= 0 && n <= 100; }); }); };
@@ -315,7 +319,7 @@
       b.addEventListener('click', function () { enterRoom(r); });
       list.appendChild(b);
       if (!r.plan) return;
-      var d = el('div', 'dot');
+      var d = el('div', 'dot'); d._room = r;
       if (g3(u)) dotRefs.push({ el: d, room: r }); else { d.style.left = r.plan.x / 100 * W + 'px'; d.style.top = r.plan.y / 100 * H + 'px'; }
       var db = el('button'); db.type = 'button'; db.setAttribute('aria-label', 'Go to ' + r.name);
       db.addEventListener('click', function () { enterRoom(r); });
@@ -410,32 +414,107 @@
       var played = rc && rc.src && !reduce ? await playClip(rc.src, rc.rate) : false;
       if (played) {
         setT(rPlane, scaleAbout(rf, 1)); rLayer.style.transition = 'none'; rLayer.style.opacity = 1; show(rLayer); hide(uLayer); endClip();
-      } else if (g3(u)) {
-        // fly the camera into the room while its photo fades in over the last part of the move
-        var vv = u._3d; vv.interactive = false;
-        var fly = vv.flyTo(vv.presets.room(r.plan), reduce ? 0 : 1400, vv.ease.inOut);
-        setT(rPlane, scaleAbout(rf, 1.08));
-        await wait(reduce ? 0 : 700);
-        rLayer.style.transition = 'none'; rLayer.style.opacity = 0; show(rLayer); fade(rLayer, 1, 600);
-        setT(rPlane, rf, reduce ? 0 : 1200, 'var(--ease-out)');
-        await Promise.all([fly, wait(reduce ? 0 : 650)]);
-        hide(uLayer);
       } else {
-        // dive toward the hotspot while the room photo settles in
-        var base = unitRest(u), k = 2.6, W = uImg.naturalWidth, H = uImg.naturalHeight;
-        var px = r.plan.x / 100 * W, py = r.plan.y / 100 * H;
-        uT({ s: base.s * k, tx: innerWidth / 2 - px * base.s * k, ty: innerHeight / 2 - py * base.s * k }, reduce ? 0 : 1000);
-        setT(rPlane, scaleAbout(rf, 1.12));
-        await wait(reduce ? 0 : 550);
-        rLayer.style.transition = 'none'; rLayer.style.opacity = 0; show(rLayer); fade(rLayer, 1, 600);
-        setT(rPlane, rf, reduce ? 0 : 1400, 'var(--ease-out)');
-        await wait(reduce ? 0 : 650);
-        hide(uLayer); uT(unitRest(u));
+        await diveIntoRoom(u, r, rf);
       }
     }
     buildRoomUI(u, r); setPhoto(0, true);
     barOn(true); app.dataset.view = 'room'; state.view = 'room';
     state.busy = false;
+  }
+
+  // The camera goes from the model into one room while that room's photo fades in. Used when a hotspot is tapped
+  // and again whenever the walk-through arrives at the next area. Leaves the unit layer hidden.
+  async function diveIntoRoom(u, r, rf) {
+    if (g3(u)) {
+      var vv = u._3d; vv.interactive = false;
+      var fly = vv.flyTo(vv.presets.room(r.plan), reduce ? 0 : 1400, vv.ease.inOut);
+      setT(rPlane, scaleAbout(rf, 1.08));
+      await wait(reduce ? 0 : 700);
+      rLayer.style.transition = 'none'; rLayer.style.opacity = 0; show(rLayer); fade(rLayer, 1, 600);
+      setT(rPlane, rf, reduce ? 0 : 1200, 'var(--ease-out)');
+      await Promise.all([fly, wait(reduce ? 0 : 650)]);
+      hide(uLayer);
+    } else {
+      // flat plan: dive toward the hotspot while the room photo settles in
+      var base = unitRest(u), k = 2.6, W = uImg.naturalWidth, H = uImg.naturalHeight;
+      var px = r.plan.x / 100 * W, py = r.plan.y / 100 * H;
+      uT({ s: base.s * k, tx: innerWidth / 2 - px * base.s * k, ty: innerHeight / 2 - py * base.s * k }, reduce ? 0 : 1000);
+      setT(rPlane, scaleAbout(rf, 1.12));
+      await wait(reduce ? 0 : 550);
+      rLayer.style.transition = 'none'; rLayer.style.opacity = 0; show(rLayer); fade(rLayer, 1, 600);
+      setT(rPlane, rf, reduce ? 0 : 1400, 'var(--ease-out)');
+      await wait(reduce ? 0 : 650);
+      hide(uLayer); uT(unitRest(u));
+    }
+  }
+
+  /* ---- walking through the whole home with next / previous ---- */
+  // The order the walk visits areas: units.*.tourOrder if given, else start at the entry and always go to the nearest
+  // room next (so the camera never jumps across the plan), then the areas that have no spot on the plan.
+  function tourOrder(u) {
+    if (u._order) return u._order;
+    var byId = {}; u.rooms.forEach(function (r) { byId[r.id] = r; });
+    var order = [];
+    if (Array.isArray(u.tourOrder)) u.tourOrder.forEach(function (id) { if (byId[id] && order.indexOf(byId[id]) < 0) order.push(byId[id]); });
+    if (!order.length) {
+      var left = u.rooms.filter(function (r) { return r.plan; });
+      var cur = left.filter(function (r) { return /foyer|entry/i.test(r.id + ' ' + r.name); })[0] || left[0];
+      while (cur) {
+        var here = cur, nearest = null, best = Infinity;
+        order.push(here); left.splice(left.indexOf(here), 1);
+        left.forEach(function (c) { var d = Math.hypot(c.plan.x - here.plan.x, c.plan.y - here.plan.y); if (d < best) { best = d; nearest = c; } });
+        cur = nearest;
+      }
+    }
+    u.rooms.forEach(function (r) { if (order.indexOf(r) < 0) order.push(r); });
+    return (u._order = order);
+  }
+  var dotOnlyFor = function (r) { [].forEach.call(dotsEl.children, function (d) { d.classList.toggle('on', d._room === r); }); };
+
+  async function crossTo(r, toEnd) {
+    if (state.busy) return;
+    state.busy = true;
+    var u = state.unit, from = state.room, v = g3(u) ? u._3d : null, pull = null;
+    barOn(false);
+    // 1) the photo fades away while the camera pulls back out to the whole plan
+    uLayer.style.transition = 'none'; uLayer.style.opacity = 1; show(uLayer);
+    if (v) { fit3d(u); v.interactive = false; v.setRig(from.plan ? v.presets.room(from.plan) : 'rest'); pull = v.flyTo('rest', reduce ? 0 : 1100, v.ease.inOut); }
+    else setT(uPlane, unitRest(u));
+    fade(rLayer, 0, reduce ? 0 : 600); await wait(reduce ? 0 : 600); hide(rLayer);
+    if (pull) await pull;
+    // 2) a beat on the overview: only the next area's hotspot lights up
+    if (r.plan) { dotOnlyFor(r); await wait(reduce ? 0 : 500); }
+    // 3) zoom back in to the next area
+    state.room = r; state.idx = toEnd ? r.photos.length - 1 : 0;
+    await loadImg(rImg, r.photos[state.idx].src); sizeRoom(); rImg.classList.remove('swap');
+    var rf = roomFit();
+    if (r.plan) await diveIntoRoom(u, r, rf);
+    else {                                            // an area with no spot on the plan (patio, grounds): dissolve in
+      setT(rPlane, rf); rLayer.style.transition = 'none'; rLayer.style.opacity = 0; show(rLayer);
+      fade(rLayer, 1, reduce ? 0 : 700); await wait(reduce ? 0 : 700); hide(uLayer);
+    }
+    hideDots();
+    buildRoomUI(u, r); setPhoto(state.idx, true);
+    barOn(true); state.busy = false;
+  }
+
+  // next / previous: within a room's photos first, then on to the neighbouring area (looping at both ends)
+  function stepPhoto(d) {
+    if (state.busy || state.view !== 'room') return;
+    var r = state.room, n = r.photos.length, i = state.idx + d;
+    if (i >= 0 && i < n) return setPhoto(i);
+    var order = tourOrder(state.unit), nxt = order[(order.indexOf(r) + d + order.length) % order.length];
+    if (nxt === r) return setPhoto((i + n) % n);
+    return crossTo(nxt, d < 0);
+  }
+  function updateNav() {
+    var u = state.unit, r = state.room, order = tourOrder(u), k = order.indexOf(r), n = r.photos.length, multi = order.length > 1;
+    var nxt = order[(k + 1) % order.length], prv = order[(k - 1 + order.length) % order.length];
+    var nb = $('next'), pb = $('prev');
+    var nl = multi && state.idx === n - 1 ? 'Next: ' + nxt.name : '', pl = multi && state.idx === 0 ? 'Previous: ' + prv.name : '';
+    nb.textContent = nl ? nl + ' ›' : '›'; nb.classList.toggle('wide', !!nl); nb.setAttribute('aria-label', nl || 'Next photo');
+    pb.textContent = pl ? '‹ ' + pl : '‹'; pb.classList.toggle('wide', !!pl); pb.setAttribute('aria-label', pl || 'Previous photo');
   }
 
   function buildRoomUI(u, r) {
@@ -455,11 +534,12 @@
       b.addEventListener('click', function () { setPhoto(i); });
       th.appendChild(b);
     });
-    var many = r.photos.length > 1; $('prev').hidden = $('next').hidden = !many; th.hidden = !many;
+    var anywhere = r.photos.length > 1 || tourOrder(u).length > 1; $('prev').hidden = $('next').hidden = !anywhere; th.hidden = r.photos.length < 2;
   }
 
   async function setPhoto(i, instant) {
     var r = state.room, n = r.photos.length; state.idx = (i + n) % n;
+    updateNav();                                  // the Next/Previous labels follow the index at once, not after the image loads
     var p = r.photos[state.idx];
     if (!instant) { rImg.classList.add('swap'); await wait(200); }
     await loadImg(rImg, p.src); sizeRoom(); setT(rPlane, roomFit());
@@ -519,14 +599,14 @@
   addEventListener('resize', relayout);
 
   document.addEventListener('click', function (e) { if (e.target.closest('[data-action="back"]')) back(); });
-  $('prev').addEventListener('click', function () { setPhoto(state.idx - 1); });
-  $('next').addEventListener('click', function () { setPhoto(state.idx + 1); });
+  $('prev').addEventListener('click', function () { stepPhoto(-1); });
+  $('next').addEventListener('click', function () { stepPhoto(1); });
   $('navEmbed').addEventListener('click', function () { $('embedFrame').src = D.tour.embedUrl; $('embed').hidden = false; });
   $('embedClose').addEventListener('click', function () { $('embed').hidden = true; $('embedFrame').src = 'about:blank'; });
   addEventListener('keydown', function (e) {
     if (!$('embed').hidden) { if (e.key === 'Escape') $('embedClose').click(); return; }
     if (state.view === 'room' && !state.busy) {
-      if (e.key === 'ArrowLeft') setPhoto(state.idx - 1); else if (e.key === 'ArrowRight') setPhoto(state.idx + 1);
+      if (e.key === 'ArrowLeft') stepPhoto(-1); else if (e.key === 'ArrowRight') stepPhoto(1);
     }
     if (e.key === 'Escape') back();
   });
@@ -535,7 +615,7 @@
     rLayer.addEventListener('pointerdown', function (e) { x0 = e.clientX; });
     rLayer.addEventListener('pointerup', function (e) {
       if (x0 === null || state.view !== 'room') return; var dx = e.clientX - x0; x0 = null;
-      if (Math.abs(dx) > 50) setPhoto(state.idx + (dx < 0 ? 1 : -1));
+      if (Math.abs(dx) > 50) stepPhoto(dx < 0 ? 1 : -1);
     });
   })();
 
@@ -596,5 +676,5 @@
     report({ errors: ['Could not load listing data: ' + err.message + '. Serve over http (python3 -m http.server), not file://'], warnings: [] });
   });
 
-  window.__template = { validate: validate, state: state, is3d: function () { return !!g3(state.unit); } };
+  window.__template = { validate: validate, state: state, is3d: function () { return !!g3(state.unit); }, order: function () { return tourOrder(state.unit).map(function (r) { return r.id; }); } };
 })();
