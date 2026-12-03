@@ -805,5 +805,5 @@
     report({ errors: ['Could not load listing data: ' + err.message + '. Serve over http (python3 -m http.server), not file://'], warnings: [] });
   });
 
-  window.__template = { validate: validate, state: state, is3d: function () { return !!g3(state.unit); }, order: function () { return tourOrder(state.unit).map(function (r) { return r.id; }); }, playing: function () { return play.on; } };
+  window.__template = { begin: function () { if (state.view === 'building' && !state.busy && ZONES.length === 1) enterUnit(ZONES[0]); }, validate: validate, state: state, is3d: function () { return !!g3(state.unit); }, order: function () { return tourOrder(state.unit).map(function (r) { return r.id; }); }, playing: function () { return play.on; } };
 })();
