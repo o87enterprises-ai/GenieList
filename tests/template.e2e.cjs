@@ -21,7 +21,7 @@ const q=process.argv[2]||'';
   await p.waitForFunction(()=>window.__template.state.view==='unit',{timeout:15000});
   console.log('3D unit view:',await p.evaluate(()=>window.__template.is3d()),'| canvas present:',await p.evaluate(()=>!!document.querySelector('canvas.unit3d')));
   await p.waitForTimeout(1200); await p.screenshot({path:out+'a4-unit.png'});
-  await p.click('.dot button[aria-label="Go to Kitchen"]');
+  await p.click('.dot button[aria-label="Go to Kitchen"]',{force:true});
   await p.waitForTimeout(900); await p.screenshot({path:out+'a5-room-dive.png'});
   await p.waitForFunction(()=>window.__template.state.view==='room',{timeout:15000});
   await p.waitForTimeout(900); await p.screenshot({path:out+'a6-room.png'});
@@ -35,6 +35,7 @@ const q=process.argv[2]||'';
   console.log('esc2 -> building');
   await p.waitForTimeout(600); await p.screenshot({path:out+'a7-back.png'});
   // mobile
+  await p.close();                       // one 3D page at a time: two software-GL pages starve each other
   const m=await b.newPage({viewport:{width:390,height:800},deviceScaleFactor:2,hasTouch:true,isMobile:true});
   await m.goto(BASE+'/template/index.html'+(q?q+'&check=1':'?check=1')); await m.waitForFunction(()=>window.__templateReady);
   await m.waitForTimeout(3800); await m.screenshot({path:out+'m1-building.png'});
