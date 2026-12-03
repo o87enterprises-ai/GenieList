@@ -11,6 +11,7 @@ node tests/multiunit.e2e.cjs                                # three zones: hover
 node tests/walk.e2e.cjs "?data=../ingest/out/listing.auto.json"   # next-photo walk through every area, loops, previous retraces; add &flat=1 for the 2D fallback
 node tests/autoplay.e2e.cjs                                # Play tour: a full lap in order, finishes on the plan, pause/resume, manual step, Esc
 node tests/smooth.e2e.cjs                                  # no dip to black between photos; area-to-area is one continuous arc (samples every frame)
+node tests/breakdown.e2e.cjs                                # exploded view: captions, layers part, tap to skip, replay, quick second visit, phone
 node tests/layout.e2e.cjs                                  # the 3D model is actually visible on screen at six window sizes (reads real screenshots)
 node tests/editor.e2e.cjs                                   # drag zone/hotspot, edit, move photos, validate, export, preview, reload
 ```

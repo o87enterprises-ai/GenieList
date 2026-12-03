@@ -4,6 +4,7 @@
    pushes in, then either plays an optional clip (listing.json "clips") or falls back to a code dive + dissolve.
    Nothing about a particular listing lives in this file; it all comes from listing.json (or ?data=other.json). */
 (function () {
+  if (/[?&]embed=1/.test(location.search)) document.documentElement.classList.add('embed-mode');
   var $ = function (id) { return document.getElementById(id); };
   var app = $('app');
   var DATA_URL = new URLSearchParams(location.search).get('data') ||
@@ -381,12 +382,34 @@
       try { u._3d = Unit3D.create(uLayer, u.plan.model); u._3d.onFrame(placeDots); } catch (e) { u._3d = null; u._3dFailed = true; }
     }
     var on3 = !!(u._3d && !FORCE_FLAT);
+    $('pReplay').hidden = !on3;
     uLayer.classList.toggle('d3', on3); app.classList.toggle('d3', on3);
     uImg.style.display = masksEl.style.display = on3 ? 'none' : '';
     if (on3) { uPlane.style.width = '100%'; uPlane.style.height = '100%'; uPlane.style.transform = 'none'; uPlane.style.clipPath = ''; }
   }
 
   /* =============== transitions =============== */
+  /* the exploded view: captions per stage, tap anywhere to skip */
+  var CAPS = { built: 'The building, as built', roof: 'The roof lifts off', layers: 'Floor, walls and roof, pulled apart', plan: '…and the floor plan reads' };
+  var stageCap = $('stageCap'), stageCapText = $('stageCapText');
+  async function runBreakdown(u, rebuild) {
+    var v = u._3d, skip = function () { v.skipExplode(); };
+    uLayer.addEventListener('pointerdown', skip);
+    stageCap.classList.add('on');
+    await v.explode({ rebuild: rebuild, onPhase: function (n) {
+      stageCap.classList.remove('on');
+      setTimeout(function () { stageCapText.textContent = CAPS[n] || ''; if (n !== 'plan') stageCap.classList.add('on'); }, 220);
+    } });
+    uLayer.removeEventListener('pointerdown', skip);
+    stageCap.classList.remove('on');
+  }
+  async function replayBreakdown() {
+    var u = state.unit; if (state.busy || state.view !== 'unit' || !u || !g3(u)) return;
+    state.busy = true; stopPlay(); panelOn(false); hideDots(); u._3d.interactive = false; app.dataset.view = 'zoom';
+    await runBreakdown(u, true);
+    app.dataset.view = 'unit'; state.view = 'unit'; panelOn(true); showDots(100); u._3d.interactive = true; state.busy = false;
+  }
+
   async function enterUnit(z) {
     if (state.busy) return;
     state.busy = true; state.zone = z; var u = UNITS[z.unit]; state.unit = u;
@@ -409,11 +432,21 @@
     var played = await playClip(ec && ec.src, ec && ec.rate);
     if (g3(u)) {
       // the camera swoops down from overhead into a three-quarter view of the model
-      var v = u._3d; fit3d(u); v.interactive = false; v.setRig('top');
-      uLayer.style.transition = 'none'; uLayer.style.opacity = played ? 1 : 0; show(uLayer);
-      if (played) { hide(bLayer); endClip(); } else fade(uLayer, 1, 800);
-      await v.flyTo('rest', reduce ? 0 : 1600, v.ease.out);
-      hide(bLayer); v.interactive = true;
+      var v = u._3d; fit3d(u); v.interactive = false;
+      if (!u._exploded && !played) {
+        // first visit: the photo dissolves into the assembled house, then the breakdown plays out into the floor plan
+        u._exploded = true; v.setStage({ roof: 0, sep: 0, cut: 0 }); v.setRig('block');
+        uLayer.style.transition = 'none'; uLayer.style.opacity = 0; show(uLayer); fade(uLayer, 1, 800);
+        await wait(reduce ? 0 : 850); hide(bLayer);
+        await runBreakdown(u, false);
+      } else {
+        v.setStage({ roof: 1, sep: 1, cut: 1 }); v.setRig('top');
+        uLayer.style.transition = 'none'; uLayer.style.opacity = played ? 1 : 0; show(uLayer);
+        if (played) { hide(bLayer); endClip(); } else fade(uLayer, 1, 800);
+        await v.flyTo('rest', reduce ? 0 : 1600, v.ease.out);
+        hide(bLayer);
+      }
+      v.interactive = true;
     } else if (played) {
       setT(uPlane, unitFrame(u)); uLayer.style.transition = 'none'; uLayer.style.opacity = 1; show(uLayer); hide(bLayer); endClip();
       uPlane.getBoundingClientRect(); setT(uPlane, rest, reduce ? 0 : 900);
@@ -690,6 +723,7 @@
   $('prev').addEventListener('click', function () { userStep(-1); });
   $('next').addEventListener('click', function () { userStep(1); });
   $('pPlay').addEventListener('click', startPlay);
+  $('pReplay').addEventListener('click', replayBreakdown);
   $('rbPlay').addEventListener('click', function () { if (play.on) stopPlay(); else startPlay(); });
   $('navEmbed').addEventListener('click', function () { $('embedFrame').src = D.tour.embedUrl; $('embed').hidden = false; });
   $('embedClose').addEventListener('click', function () { $('embed').hidden = true; $('embedFrame').src = 'about:blank'; });

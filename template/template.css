@@ -171,3 +171,14 @@ h1{font:600 clamp(30px,3.4vw,42px)/1.05 var(--serif);margin:0}
 #uLayer.d3{background:radial-gradient(1200px 800px at 38% 42%,#1d2750 0%,#0b1020 72%)}
 #uLayer.d3 #uPlane,#uLayer.d3 #dots{pointer-events:none}
 #app.d3[data-view="unit"] .disclaimer{color:#cdd3e6}
+
+/* embedded in another page (?embed=1): the host page has its own header */
+.embed-mode .top{display:none}
+.embed-mode .panel{top:0}
+@media (max-width:820px),(max-aspect-ratio:1/1){.embed-mode .panel{top:auto}}
+
+/* the breakdown: a caption for each stage of the exploded view */
+.stage-cap{position:absolute;z-index:13;left:50%;bottom:44px;transform:translate(-50%,8px);display:flex;flex-direction:column;align-items:center;gap:5px;opacity:0;pointer-events:none;transition:opacity .45s ease,transform .45s ease;text-align:center}
+.stage-cap.on{opacity:1;transform:translate(-50%,0)}
+.stage-cap strong{font:500 clamp(18px,2.4vw,26px)/1.2 var(--serif,Georgia,serif);color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.6);letter-spacing:.01em;font-weight:600}
+.stage-cap em{font:500 10px/1 var(--sans,system-ui);letter-spacing:.22em;text-transform:uppercase;font-style:normal;color:rgba(255,255,255,.72)}

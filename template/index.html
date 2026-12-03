@@ -56,6 +56,8 @@
     <button id="ztEnter" class="btn solid" type="button">Enter</button>
   </div>
 
+  <div id="stageCap" class="stage-cap" aria-live="polite"><strong id="stageCapText"></strong><em>Tap anywhere to skip</em></div>
+
   <div id="hint" class="hint"><span class="hint-dot"></span><span id="hintText"></span></div>
 
   <aside id="unitPanel" class="panel" aria-hidden="true">
@@ -67,6 +69,7 @@
     <div class="p-rooms" id="pRooms"></div>
     <div class="p-actions">
       <button class="btn solid" type="button" id="pPlay">Play tour</button>
+      <button class="btn ghost" type="button" id="pReplay" hidden>Replay breakdown</button>
       <button class="btn ghost" type="button" data-action="back">Back to building</button>
       <a class="btn solid" id="pLink" target="_blank" rel="noopener" hidden>Full listing</a>
     </div>
