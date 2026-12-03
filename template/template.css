@@ -89,8 +89,11 @@ h1{font:600 clamp(30px,3.4vw,42px)/1.05 var(--serif);margin:0}
 .hint-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 2.4s infinite}
 #app:not([data-view="building"]) .hint{opacity:0;pointer-events:none}
 
-/* unit info panel */
-.panel{position:absolute;z-index:14;top:58px;right:0;bottom:0;width:var(--panel);padding:26px 26px 40px;overflow:auto;background:var(--bg);border-left:1px solid var(--line);
+/* unit info panel.
+   The background is 99% opaque on purpose: a fully opaque panel that overlaps the full-screen 3D canvas makes the browser
+   drop the whole canvas (the model vanishes behind the blue backdrop), most visibly when the panel spans the width of a
+   phone-shaped layout. At 99% it looks the same but is not treated as hiding what is behind it. */
+.panel{position:absolute;z-index:14;top:58px;right:0;bottom:0;width:var(--panel);padding:26px 26px 40px;overflow:auto;background:color-mix(in srgb,var(--bg) 99%,transparent);border-left:1px solid var(--line);
   transform:translateX(100%);transition:transform .8s var(--ease-out)}
 .panel.on{transform:none}
 .p-specs{display:flex;gap:22px;margin:16px 0}
