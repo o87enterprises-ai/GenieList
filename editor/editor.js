@@ -404,15 +404,15 @@
   }
 
   var blobUrl = null;
-  function dataUrl() {
+  function dataUrl(check) {
     if (blobUrl) URL.revokeObjectURL(blobUrl);
     blobUrl = URL.createObjectURL(new Blob([JSON.stringify(exportListing())], { type: 'application/json' }));
-    return '../template/index.html?data=' + encodeURIComponent(blobUrl);
+    return '../template/index.html?data=' + encodeURIComponent(blobUrl) + (check ? '&check=1' : '');
   }
   // The real template validates the file; ask it, in a hidden frame, rather than keeping a second copy of the rules.
   function validateInTemplate() {
     return new Promise(function (resolve) {
-      var f = h('iframe', { style: 'position:fixed;left:-9999px;top:0;width:900px;height:600px;border:0', 'aria-hidden': 'true', src: dataUrl() });
+      var f = h('iframe', { style: 'position:fixed;left:-9999px;top:0;width:900px;height:600px;border:0', 'aria-hidden': 'true', src: dataUrl(true) });
       document.body.appendChild(f);
       var t0 = Date.now();
       (function poll() {

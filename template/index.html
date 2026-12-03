@@ -33,6 +33,7 @@
   <!-- ROOM: photo -->
   <section class="layer hidden" id="rLayer">
     <div class="plane" id="rPlane"><img id="rImg" alt="" draggable="false"></div>
+    <div class="plane" id="rPlane2"><img id="rImg2" alt="" draggable="false"></div>
   </section>
 
   <video id="clip" class="layer hidden" muted playsinline preload="auto"></video>
@@ -65,16 +66,19 @@
     <p class="p-copy" id="pCopy"></p>
     <div class="p-rooms" id="pRooms"></div>
     <div class="p-actions">
+      <button class="btn solid" type="button" id="pPlay">Play tour</button>
       <button class="btn ghost" type="button" data-action="back">Back to building</button>
       <a class="btn solid" id="pLink" target="_blank" rel="noopener" hidden>Full listing</a>
     </div>
   </aside>
 
   <div id="roomBar" class="room-bar" aria-hidden="true">
+    <div class="prog" id="prog" aria-hidden="true"></div>
     <button class="nav-btn prev" id="prev" type="button" aria-label="Previous photo">‹</button>
     <button class="nav-btn next" id="next" type="button" aria-label="Next photo">›</button>
     <div class="rb-main">
       <button class="btn ghost" type="button" data-action="back">Back to floor plan</button>
+      <button class="btn ghost" type="button" id="rbPlay" aria-pressed="false">Play tour</button>
       <div class="rb-title"><span id="rbFloor"></span><strong id="rbRoom"></strong><em id="rbCaption"></em></div>
       <div class="rb-chips" id="rbChips"></div>
     </div>
@@ -90,6 +94,8 @@
   <div class="valid" id="valid" hidden></div>
   <p class="disclaimer" id="foot"></p>
 </div>
+<script src="vendor/three.min.js"></script>
+<script src="unit3d.js"></script>
 <script src="template.js"></script>
 </body>
 </html>

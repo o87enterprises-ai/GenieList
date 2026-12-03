@@ -33,8 +33,8 @@ button{font:inherit;color:inherit}
 #masks div,#masks{position:absolute}
 #masks{inset:0;pointer-events:none}
 #masks div{background:#fff}
-#rImg{transition:opacity .22s ease}
-#rImg.swap{opacity:0}
+#rImg2{opacity:0}                              /* the second photo slot waits invisible until a crossfade needs it */
+#rbCaption{transition:opacity .25s ease}
 
 /* zones (building) */
 #zones{position:absolute;inset:0;width:100%;height:100%}
@@ -89,8 +89,11 @@ h1{font:600 clamp(30px,3.4vw,42px)/1.05 var(--serif);margin:0}
 .hint-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 2.4s infinite}
 #app:not([data-view="building"]) .hint{opacity:0;pointer-events:none}
 
-/* unit info panel */
-.panel{position:absolute;z-index:14;top:58px;right:0;bottom:0;width:var(--panel);padding:26px 26px 40px;overflow:auto;background:var(--bg);border-left:1px solid var(--line);
+/* unit info panel.
+   The background is 99% opaque on purpose: a fully opaque panel that overlaps the full-screen 3D canvas makes the browser
+   drop the whole canvas (the model vanishes behind the blue backdrop), most visibly when the panel spans the width of a
+   phone-shaped layout. At 99% it looks the same but is not treated as hiding what is behind it. */
+.panel{position:absolute;z-index:14;top:58px;right:0;bottom:0;width:var(--panel);padding:26px 26px 40px;overflow:auto;background:color-mix(in srgb,var(--bg) 99%,transparent);border-left:1px solid var(--line);
   transform:translateX(100%);transition:transform .8s var(--ease-out)}
 .panel.on{transform:none}
 .p-specs{display:flex;gap:22px;margin:16px 0}
@@ -125,6 +128,7 @@ h1{font:600 clamp(30px,3.4vw,42px)/1.05 var(--serif);margin:0}
 .thumbs button[aria-current="true"]{border-color:var(--accent);opacity:1}
 .nav-btn{position:fixed;top:50%;transform:translateY(-50%);width:48px;height:64px;border:0;background:rgba(10,12,16,.5);color:#fff;font-size:34px;cursor:pointer}
 .nav-btn.prev{left:0}.nav-btn.next{right:0}
+.nav-btn.wide{width:auto;max-width:46vw;padding:0 16px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nav-btn:hover{background:rgba(10,12,16,.8)}
 
 .embed{position:absolute;inset:0;z-index:40;background:#000;display:flex;flex-direction:column;gap:8px;padding:10px}
@@ -155,3 +159,15 @@ h1{font:600 clamp(30px,3.4vw,42px)/1.05 var(--serif);margin:0}
   .nav-btn{top:36%}
 }
 @media (prefers-reduced-motion:reduce){.panel,.room-bar,.zone-tag,.dot{transition:none}.dot button,.hint-dot{animation:none}}
+
+/* autoplay progress: a thin bar along the bottom that fills over the time a photo stays up */
+.prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--accent);transform-origin:0 50%;transform:scaleX(0);pointer-events:none}
+@keyframes prog{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){.prog{animation:none!important}}
+
+/* 3D unit view */
+.unit3d{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.unit3d:active{cursor:grabbing}
+#uLayer.d3{background:radial-gradient(1200px 800px at 38% 42%,#1d2750 0%,#0b1020 72%)}
+#uLayer.d3 #uPlane,#uLayer.d3 #dots{pointer-events:none}
+#app.d3[data-view="unit"] .disclaimer{color:#cdd3e6}

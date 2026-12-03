@@ -1,0 +1,11 @@
+{
+  "name": "genielist",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:db": "node --test \"db/test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1"
+  }
+}
