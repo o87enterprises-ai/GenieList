@@ -86,3 +86,21 @@ does the same with its 2D dive. Presses during a transition are ignored.
 The order is `units.*.tourOrder` (a list of room ids) if given. Otherwise it starts at the entry (the room whose id or
 name contains "foyer" or "entry", else the first one on the plan), always moves to the nearest room next so the camera
 never jumps across the plan, then ends with the areas that have no spot on the plan.
+
+## Autoplay
+
+**Play tour** (on the unit panel, and **Pause** in the room bar) runs the same walk on a timer: each photo stays up for
+3.5 seconds (`viewer.autoplayMs`, at least 500), a thin bar along the bottom counts it down, and it crosses between areas
+exactly as above. It goes once around the whole home, then returns to the 3D plan and stops.
+
+- Pause holds the current photo; Play carries on from there.
+- Pressing next/previous (or swiping) while it plays keeps it playing, with a fresh countdown.
+- Back, Esc, or tapping a room chip stops it (Esc or Back mid-move finishes the move first, then returns to the plan).
+- Starting it from the middle of a tour plays one full lap from that room.
+- It waits while the browser tab is hidden. `?dwell=NNN` overrides the time (the tests use it).
+
+## Known quirk: opaque panels over the 3D canvas
+
+A fully opaque element overlapping the full-screen WebGL canvas can make the browser drop the whole canvas (the model
+vanished behind the backdrop on narrow and phone layouts). The info panel is therefore 99% opaque, which looks the same.
+`tests/layout.e2e.cjs` checks the model is visible at six window sizes by reading real screenshots.

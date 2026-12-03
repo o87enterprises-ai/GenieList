@@ -9,6 +9,7 @@ python3 -m http.server 8765 &                              # from the repo root
 node tests/template.e2e.cjs "?data=../ingest/out/listing.auto.json"   # building -> unit -> room -> back (2x), phone pass
 node tests/multiunit.e2e.cjs                                # three zones: hover, enter, status, phone tap-then-tap
 node tests/walk.e2e.cjs "?data=../ingest/out/listing.auto.json"   # next-photo walk through every area, loops, previous retraces; add &flat=1 for the 2D fallback
+node tests/autoplay.e2e.cjs                                # Play tour: a full lap in order, finishes on the plan, pause/resume, manual step, Esc
 node tests/layout.e2e.cjs                                  # the 3D model is actually visible on screen at six window sizes (reads real screenshots)
 node tests/editor.e2e.cjs                                   # drag zone/hotspot, edit, move photos, validate, export, preview, reload
 ```

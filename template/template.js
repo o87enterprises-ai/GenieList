@@ -90,6 +90,7 @@
       if (m[2] !== 'enter' && !(units[m[1]].rooms || []).some(function (r) { return r.id === m[2]; })) e.push('clips.' + k + ': unknown room "' + m[2] + '"');
       if (!c || !c.src) e.push('clips.' + k + '.src is required');
     });
+    if (d.viewer && d.viewer.autoplayMs !== undefined && !(typeof d.viewer.autoplayMs === 'number' && d.viewer.autoplayMs >= 500)) e.push('viewer.autoplayMs must be a number of milliseconds, 500 or more');
     var t = d.tour || {};
     if (t.type && ['rooms', 'walkthrough', 'embed'].indexOf(t.type) < 0) e.push('tour.type must be rooms, walkthrough or embed');
     if (t.type === 'embed' && !t.embedUrl) e.push('tour.type is "embed" but tour.embedUrl is empty');
@@ -316,13 +317,13 @@
       var b = el('button'); b.type = 'button';
       b.appendChild(el('span', '', r.name));
       b.appendChild(el('small', '', r.size || (r.plan ? '' : 'Outdoors') + ' · ' + r.photos.length + ' photo' + (r.photos.length > 1 ? 's' : '')));
-      b.addEventListener('click', function () { enterRoom(r); });
+      b.addEventListener('click', function () { stopPlay(); enterRoom(r); });
       list.appendChild(b);
       if (!r.plan) return;
       var d = el('div', 'dot'); d._room = r;
       if (g3(u)) dotRefs.push({ el: d, room: r }); else { d.style.left = r.plan.x / 100 * W + 'px'; d.style.top = r.plan.y / 100 * H + 'px'; }
       var db = el('button'); db.type = 'button'; db.setAttribute('aria-label', 'Go to ' + r.name);
-      db.addEventListener('click', function () { enterRoom(r); });
+      db.addEventListener('click', function () { stopPlay(); enterRoom(r); });
       d.appendChild(db); d.appendChild(el('span', 'dl', r.name));
       b.addEventListener('pointerenter', function () { d.classList.add('hot'); });
       b.addEventListener('pointerleave', function () { d.classList.remove('hot'); });
@@ -508,6 +509,39 @@
     if (nxt === r) return setPhoto((i + n) % n);
     return crossTo(nxt, d < 0);
   }
+  /* ---- autoplay: the same walk as next/previous, on a timer ---- */
+  var play = { on: false, timer: 0, endRoom: null };
+  var dwellMs = function () {                                   // ?dwell=NNN overrides it (used by the tests)
+    var q = Number(new URLSearchParams(location.search).get('dwell'));
+    return q > 0 ? q : ((D.viewer && D.viewer.autoplayMs) || 3500);
+  };
+  function updatePlayUI() {
+    $('rbPlay').textContent = play.on ? 'Pause' : 'Play tour'; $('rbPlay').setAttribute('aria-pressed', String(play.on));
+    var pr = $('prog'); pr.style.animation = 'none';
+    if (play.on && state.view === 'room' && !state.busy) { pr.getBoundingClientRect(); pr.style.animation = 'prog ' + dwellMs() + 'ms linear forwards'; }
+  }
+  function stopPlay() { play.on = false; clearTimeout(play.timer); updatePlayUI(); }
+  function schedulePlay() { clearTimeout(play.timer); if (!play.on) return; updatePlayUI(); play.timer = setTimeout(tickPlay, dwellMs()); }
+  async function tickPlay() {
+    if (!play.on) return;
+    if (state.busy || state.view !== 'room' || document.hidden) { play.timer = setTimeout(tickPlay, 400); return; }   // wait for a quiet moment
+    var r = state.room;
+    if (r === play.endRoom && state.idx === r.photos.length - 1) { stopPlay(); await back(); return; }              // one full lap: finish on the plan
+    var p = stepPhoto(1); if (p) await p;
+    schedulePlay();
+  }
+  async function startPlay() {
+    if (state.busy) return;
+    var u = state.unit, order = tourOrder(u);
+    play.on = true;
+    if (state.view === 'unit') { play.endRoom = order[order.length - 1]; await enterRoom(order[0]); }
+    else if (state.view === 'room') play.endRoom = order[(order.indexOf(state.room) - 1 + order.length) % order.length];
+    else { play.on = false; return; }
+    schedulePlay();
+  }
+  // a person pressing next/previous while it plays: carry on from the new photo, with a fresh countdown
+  async function userStep(d) { clearTimeout(play.timer); var p = stepPhoto(d); if (p) await p; if (play.on) schedulePlay(); }
+
   function updateNav() {
     var u = state.unit, r = state.room, order = tourOrder(u), k = order.indexOf(r), n = r.photos.length, multi = order.length > 1;
     var nxt = order[(k + 1) % order.length], prv = order[(k - 1 + order.length) % order.length];
@@ -524,7 +558,7 @@
     u.rooms.forEach(function (x) {
       var b = el('button', '', x.name); b.type = 'button';
       if (x === r) b.setAttribute('aria-current', 'true');
-      b.addEventListener('click', function () { if (x !== state.room) enterRoom(x, true); });
+      b.addEventListener('click', function () { stopPlay(); if (x !== state.room) enterRoom(x, true); });
       chips.appendChild(b);
     });
     var th = $('thumbs'); th.innerHTML = '';
@@ -534,6 +568,7 @@
       b.addEventListener('click', function () { setPhoto(i); });
       th.appendChild(b);
     });
+    updatePlayUI();
     var anywhere = r.photos.length > 1 || tourOrder(u).length > 1; $('prev').hidden = $('next').hidden = !anywhere; th.hidden = r.photos.length < 2;
   }
 
@@ -551,6 +586,10 @@
   }
 
   async function back() {
+    var wasPlaying = play.on; stopPlay();
+    // stopping a running tour mid-move should still end on the plan, so wait for the move to finish; otherwise a Back pressed
+    // mid-transition is ignored (a double-clicked Back must not skip two levels)
+    if (state.busy && wasPlaying) await new Promise(function (res) { (function chk() { if (!state.busy) res(); else setTimeout(chk, 100); })(); });
     if (state.busy) return;
     if (state.view === 'room') {
       state.busy = true; var u = state.unit, r = state.room;
@@ -599,14 +638,16 @@
   addEventListener('resize', relayout);
 
   document.addEventListener('click', function (e) { if (e.target.closest('[data-action="back"]')) back(); });
-  $('prev').addEventListener('click', function () { stepPhoto(-1); });
-  $('next').addEventListener('click', function () { stepPhoto(1); });
+  $('prev').addEventListener('click', function () { userStep(-1); });
+  $('next').addEventListener('click', function () { userStep(1); });
+  $('pPlay').addEventListener('click', startPlay);
+  $('rbPlay').addEventListener('click', function () { if (play.on) stopPlay(); else startPlay(); });
   $('navEmbed').addEventListener('click', function () { $('embedFrame').src = D.tour.embedUrl; $('embed').hidden = false; });
   $('embedClose').addEventListener('click', function () { $('embed').hidden = true; $('embedFrame').src = 'about:blank'; });
   addEventListener('keydown', function (e) {
     if (!$('embed').hidden) { if (e.key === 'Escape') $('embedClose').click(); return; }
     if (state.view === 'room' && !state.busy) {
-      if (e.key === 'ArrowLeft') stepPhoto(-1); else if (e.key === 'ArrowRight') stepPhoto(1);
+      if (e.key === 'ArrowLeft') userStep(-1); else if (e.key === 'ArrowRight') userStep(1);
     }
     if (e.key === 'Escape') back();
   });
@@ -615,7 +656,7 @@
     rLayer.addEventListener('pointerdown', function (e) { x0 = e.clientX; });
     rLayer.addEventListener('pointerup', function (e) {
       if (x0 === null || state.view !== 'room') return; var dx = e.clientX - x0; x0 = null;
-      if (Math.abs(dx) > 50) stepPhoto(dx < 0 ? 1 : -1);
+      if (Math.abs(dx) > 50) userStep(dx < 0 ? 1 : -1);
     });
   })();
 
@@ -676,5 +717,5 @@
     report({ errors: ['Could not load listing data: ' + err.message + '. Serve over http (python3 -m http.server), not file://'], warnings: [] });
   });
 
-  window.__template = { validate: validate, state: state, is3d: function () { return !!g3(state.unit); }, order: function () { return tourOrder(state.unit).map(function (r) { return r.id; }); } };
+  window.__template = { validate: validate, state: state, is3d: function () { return !!g3(state.unit); }, order: function () { return tourOrder(state.unit).map(function (r) { return r.id; }); }, playing: function () { return play.on; } };
 })();

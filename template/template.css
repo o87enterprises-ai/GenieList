@@ -160,6 +160,11 @@ h1{font:600 clamp(30px,3.4vw,42px)/1.05 var(--serif);margin:0}
 }
 @media (prefers-reduced-motion:reduce){.panel,.room-bar,.zone-tag,.dot{transition:none}.dot button,.hint-dot{animation:none}}
 
+/* autoplay progress: a thin bar along the bottom that fills over the time a photo stays up */
+.prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--accent);transform-origin:0 50%;transform:scaleX(0);pointer-events:none}
+@keyframes prog{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){.prog{animation:none!important}}
+
 /* 3D unit view */
 .unit3d{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
 .unit3d:active{cursor:grabbing}
