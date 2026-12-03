@@ -90,7 +90,7 @@ never jumps across the plan, then ends with the areas that have no spot on the p
 ## Autoplay
 
 **Play tour** (on the unit panel, and **Pause** in the room bar) runs the same walk on a timer: each photo stays up for
-3.5 seconds (`viewer.autoplayMs`, at least 500), a thin bar along the bottom counts it down, and it crosses between areas
+4.5 seconds (`viewer.autoplayMs`, at least 500), a thin bar along the bottom counts it down, and it crosses between areas
 exactly as above. It goes once around the whole home, then returns to the 3D plan and stops.
 
 - Pause holds the current photo; Play carries on from there.
@@ -104,3 +104,23 @@ exactly as above. It goes once around the whole home, then returns to the 3D pla
 A fully opaque element overlapping the full-screen WebGL canvas can make the browser drop the whole canvas (the model
 vanished behind the backdrop on narrow and phone layouts). The info panel is therefore 99% opaque, which looks the same.
 `tests/layout.e2e.cjs` checks the model is visible at six window sizes by reading real screenshots.
+
+## How the motion is kept continuous
+
+Nothing cuts, flashes or sits dead still:
+
+- **Photo to photo:** the next photo fades in on top of the current one, which stays fully visible until the new one is
+  fully there (fading both at once dips the picture toward black half-way). Two image slots swap roles each time. Quick
+  presses are coalesced: the latest one wins.
+- **Settling:** every photo arrives slightly pushed in, with a hint of sideways drift, and eases back to its frame over
+  several seconds (about the length of its stay in autoplay), so a still picture always has a little life in it.
+- **Area to area (next, previous, a room chip, autoplay):** one move, about 3.4 s. The camera lifts over the whole plan
+  and comes back down into the next area without stopping on the overview. The old photo starts to dissolve once the camera
+  is already rising, the next area's hotspot lights as the camera passes over, and the new photo dissolves in before the
+  camera has landed.
+- **On the plan:** the model turns very slowly while you look at it, easing in and out so it never jerks.
+- **Words:** the caption fades between photos instead of snapping.
+- With `prefers-reduced-motion` the drift, sway and long moves are switched off.
+
+`tests/smooth.e2e.cjs` checks this: brightness through a photo change must not dip, the photo keeps drifting, and during an
+area change the camera arcs without stalling and the photo layers overlap with the camera move.

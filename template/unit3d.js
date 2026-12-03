@@ -109,6 +109,8 @@
     var inset = { right: 0, bottom: 0 };            // room taken by the info panel; the model is centred in what is left
     var size = { w: 1, h: 1 };
     var dirty = true, animating = 0, raf = 0, onFrame = null, sized = false;
+    var idleOn = false, idleRamp = 0, idleOff = 0, idleT0 = 0, idleLast = 0;
+    var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function fitDist() {
       var aspect = size.w / size.h, vt = Math.tan(FOV * Math.PI / 360), ht = vt * aspect;
@@ -126,7 +128,8 @@
 
     function apply() {
       var r = rig, cp = Math.cos(r.pitch);
-      camera.position.set(r.tx + r.dist * cp * Math.sin(r.yaw), r.ty + r.dist * Math.sin(r.pitch), r.tz + r.dist * cp * Math.cos(r.yaw));
+      var yaw = r.yaw + idleOff;
+      camera.position.set(r.tx + r.dist * cp * Math.sin(yaw), r.ty + r.dist * Math.sin(r.pitch), r.tz + r.dist * cp * Math.cos(yaw));
       camera.lookAt(r.tx, r.ty, r.tz);
       camera.near = Math.max(0.5, r.dist * 0.04); camera.far = r.dist * 6; camera.updateProjectionMatrix();
       camera.setViewOffset(size.w, size.h, inset.right / 2, inset.bottom / 2, size.w, size.h);   // slides the model clear of the panel
@@ -135,8 +138,14 @@
 
     function frame() {
       raf = 0;
+      if (idleOn || idleRamp > 0.001) {                               // ease the sway in and out so starting or stopping never jerks
+        var now = performance.now(), dt = Math.min(100, now - (idleLast || now)); idleLast = now;
+        idleRamp = idleOn ? Math.min(1, idleRamp + dt / 1500) : Math.max(0, idleRamp - dt / 500);
+        idleOff = idleRamp * 0.1 * Math.sin((now - idleT0) / 1000 * TAU / 20);
+        dirty = true;
+      } else idleOff = 0;
       if (dirty) { apply(); renderer.render(scene, camera); dirty = false; if (onFrame) onFrame(); }
-      if (animating || dirty) raf = requestAnimationFrame(frame);
+      if (animating || dirty || idleOn || idleRamp > 0.001) raf = requestAnimationFrame(frame);
     }
     function wake() { dirty = true; if (!raf) raf = requestAnimationFrame(frame); }
 
@@ -151,14 +160,18 @@
       dirty = true; frame();
     }
 
-    function flyTo(target, ms, easing) {
+    // arcPeak (optional): the camera lifts to about that distance half-way, so a move from one room to another rises over the
+    // whole plan and comes back down into the next room as ONE continuous motion, with no stop on the overview.
+    function flyTo(target, ms, easing, arcPeak) {
       var to = typeof target === 'string' ? presets[target]() : target, from = Object.assign({}, rig), e = easing || ease.inOut;
+      var bump = arcPeak ? Math.max(0, arcPeak - (from.dist + to.dist) / 2) : 0;
       return new Promise(function (done) {
         if (!ms || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { Object.assign(rig, to); wake(); return done(); }
         var t0 = performance.now(); animating++;
         (function step(now) {
           var t = Math.min(1, ((now || performance.now()) - t0) / ms), k = e(t);
-          rig.yaw = angleLerp(from.yaw, to.yaw, k); rig.pitch = lerp(from.pitch, to.pitch, k); rig.dist = lerp(from.dist, to.dist, k);
+          var hump = 4 * k * (1 - k);                                    // 0 at both ends, 1 half-way
+          rig.yaw = angleLerp(from.yaw, to.yaw, k); rig.pitch = lerp(from.pitch, to.pitch, k) + (bump ? 0.16 * hump : 0); rig.dist = lerp(from.dist, to.dist, k) + bump * hump;
           rig.tx = lerp(from.tx, to.tx, k); rig.ty = lerp(from.ty, to.ty, k); rig.tz = lerp(from.tz, to.tz, k);
           dirty = true; if (!raf) raf = requestAnimationFrame(frame);
           if (t < 1) requestAnimationFrame(step); else { animating--; done(); }
@@ -185,7 +198,7 @@
     canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
 
     var api = {
-      canvas: canvas, interactive: false, presets: presets, ease: ease, renderer: renderer, scene: scene, camera: camera,
+      canvas: canvas, presets: presets, ease: ease, renderer: renderer, scene: scene, camera: camera,
       rig: function () { return Object.assign({}, rig); },
       setRig: function (r) { Object.assign(rig, typeof r === 'string' ? presets[r]() : r); wake(); },
       flyTo: flyTo, resize: resize, project: project, wake: wake,
@@ -194,6 +207,9 @@
       stats: function () { return { walls: model.walls.length, floor: model.floor.length, radius: radius }; },
       dispose: function () { cancelAnimationFrame(raf); renderer.dispose(); canvas.remove(); },
     };
+    var interactive = false;
+    Object.defineProperty(api, 'interactive', { get: function () { return interactive; },
+      set: function (v) { interactive = !!v; if (interactive && !idleOn && !reduced) { idleT0 = performance.now(); idleLast = 0; } idleOn = interactive && !reduced; wake(); } });
     resize();
     return api;
   }

@@ -191,8 +191,8 @@
   function unitFrame(u) { var r = cropPx(uImg, u.plan.crop); return coverRect(r, r.x + r.w / 2, r.y + r.h / 2); }
   var photoCrop = function () { return D.viewer && D.viewer.photoCrop; };
   function sizeRoom() { sizePlane(rPlane, rImg); clipCrop(rPlane, photoCrop()); }
-  function roomFit() {
-    var r = cropPx(rImg, photoCrop()), vw = innerWidth, vh = innerHeight, s, tx, ty;
+  function roomFit(img) {
+    var r = cropPx(img || rImg, photoCrop()), vw = innerWidth, vh = innerHeight, s, tx, ty;
     if (portrait()) { // phones: fit the width (letterboxed) rather than cropping a landscape photo to a strip
       s = vw / r.w; tx = (vw - r.w * s) / 2 - r.x * s; ty = vh * 0.36 - r.h * s / 2 - r.y * s;
     } else {
@@ -201,6 +201,39 @@
     return { s: s, tx: tx, ty: ty };
   }
   var syncDots = function (t) { dotsEl.style.setProperty('--inv', 1 / t.s); };
+
+  /* ---- the room photo: two slots, so one photo can dissolve into the next without ever dipping through black ---- */
+  var DRIFT_EASE = 'cubic-bezier(.16,.8,.2,1)';
+  var slots = [{ plane: rPlane, img: rImg }, { plane: $('rPlane2'), img: $('rImg2') }], act = 0;
+  function useSlot(i) { act = i; rPlane = slots[i].plane; rImg = slots[i].img; }
+  function layoutSlot(sl) { sizePlane(sl.plane, sl.img); clipCrop(sl.plane, photoCrop()); }
+  // A photo never sits dead still: it arrives slightly pushed in and drifts back to its frame, slowly, like a camera settling.
+  function settle(sl, fromK, ms) {
+    var rf = roomFit(sl.img);
+    if (reduce || !ms) { setT(sl.plane, rf); return; }
+    var a = scaleAbout(rf, fromK); a.tx += (state.idx % 2 ? -1 : 1) * innerWidth * 0.012;      // a hint of sideways drift, alternating
+    setT(sl.plane, a); sl.plane.getBoundingClientRect(); setT(sl.plane, rf, ms, DRIFT_EASE);
+  }
+  async function showPhotoNow(src) {                      // straight onto the active slot, the other one cleared
+    var sl = slots[act], o = slots[1 - act];
+    await loadImg(sl.img, src); layoutSlot(sl);
+    o.img.style.transition = 'none'; o.img.style.opacity = 0; sl.img.style.transition = 'none'; sl.img.style.opacity = 1;
+    sl.plane.style.zIndex = 2; o.plane.style.zIndex = 1; setT(sl.plane, roomFit(sl.img));
+  }
+  // The next photo fades in ON TOP of the current one, which stays fully visible until the new one is fully there.
+  // (Fading both at once makes the picture dip toward black half-way.)
+  async function crossfadePhoto(src, alt, ms) {
+    var from = slots[act], to = slots[1 - act];
+    await loadImg(to.img, src); layoutSlot(to); to.img.alt = alt;
+    to.plane.style.zIndex = 3; from.plane.style.zIndex = 2;
+    to.img.style.transition = 'none'; to.img.style.opacity = 0; to.img.getBoundingClientRect();
+    settle(to, 1.05, play.on ? dwellMs() + 2600 : 9000);
+    to.img.style.transition = 'opacity ' + (reduce ? 0 : ms) + 'ms ease-in-out'; to.img.style.opacity = 1;
+    useSlot(1 - act);
+    await wait(reduce ? 0 : ms);
+    from.img.style.transition = 'none'; from.img.style.opacity = 0;
+  }
+
 
   /* ---- the 3D cutaway, when the unit has a model and the browser has WebGL ---- */
   var FORCE_FLAT = new URLSearchParams(location.search).get('flat') === '1';     // ?flat=1 forces the 2D plan
@@ -397,20 +430,20 @@
     state.busy = false;
   }
 
-  async function enterRoom(r, fromRoom) {
+  async function enterRoom(r) {
+    if (state.view === 'room') return crossTo(r, false);        // already in a room: travel there the way the walk does
     if (state.busy) return;
     state.busy = true; var u = state.unit; state.room = r; state.idx = 0;
-    var ph = r.photos[0];
-    await loadImg(rImg, ph.src); sizeRoom(); rImg.classList.remove('swap');
+    await showPhotoNow(r.photos[0].src);
     warm((clipFor(u.id + '_' + r.id) || {}).rev);
     panelOn(false); barOn(false); hideDots();
     var rc = clipFor(u.id + '_' + r.id), rf = roomFit();
 
-    if (fromRoom || !r.plan || state.view === 'room') {
-      // switching rooms (or a room with no hotspot): dip to black, swap, come back
-      flash.classList.add('on'); await wait(reduce ? 0 : 350);
-      setT(rPlane, rf); rLayer.style.transition = 'none'; rLayer.style.opacity = 1; show(rLayer); hide(uLayer);
-      flash.classList.remove('on');
+    if (!r.plan) {
+      // an area with no spot on the plan (patio, grounds): the photo dissolves in over the model, settling as it arrives
+      setT(rPlane, scaleAbout(rf, 1.06)); rLayer.style.transition = 'none'; rLayer.style.opacity = 0; show(rLayer);
+      fade(rLayer, 1, reduce ? 0 : 1000); setT(rPlane, rf, reduce ? 0 : 6000, DRIFT_EASE);
+      await wait(reduce ? 0 : 1000); hide(uLayer);
     } else {
       var played = rc && rc.src && !reduce ? await playClip(rc.src, rc.rate) : false;
       if (played) {
@@ -419,7 +452,7 @@
         await diveIntoRoom(u, r, rf);
       }
     }
-    buildRoomUI(u, r); setPhoto(0, true);
+    buildRoomUI(u, r); syncPhotoUI();
     barOn(true); app.dataset.view = 'room'; state.view = 'room';
     state.busy = false;
   }
@@ -431,10 +464,10 @@
       var vv = u._3d; vv.interactive = false;
       var fly = vv.flyTo(vv.presets.room(r.plan), reduce ? 0 : 1400, vv.ease.inOut);
       setT(rPlane, scaleAbout(rf, 1.08));
-      await wait(reduce ? 0 : 700);
-      rLayer.style.transition = 'none'; rLayer.style.opacity = 0; show(rLayer); fade(rLayer, 1, 600);
-      setT(rPlane, rf, reduce ? 0 : 1200, 'var(--ease-out)');
-      await Promise.all([fly, wait(reduce ? 0 : 650)]);
+      await wait(reduce ? 0 : 550);
+      rLayer.style.transition = 'none'; rLayer.style.opacity = 0; show(rLayer); fade(rLayer, 1, 950);
+      setT(rPlane, rf, reduce ? 0 : 6000, DRIFT_EASE);
+      await Promise.all([fly, wait(reduce ? 0 : 950)]);
       hide(uLayer);
     } else {
       // flat plan: dive toward the hotspot while the room photo settles in
@@ -442,10 +475,10 @@
       var px = r.plan.x / 100 * W, py = r.plan.y / 100 * H;
       uT({ s: base.s * k, tx: innerWidth / 2 - px * base.s * k, ty: innerHeight / 2 - py * base.s * k }, reduce ? 0 : 1000);
       setT(rPlane, scaleAbout(rf, 1.12));
-      await wait(reduce ? 0 : 550);
-      rLayer.style.transition = 'none'; rLayer.style.opacity = 0; show(rLayer); fade(rLayer, 1, 600);
-      setT(rPlane, rf, reduce ? 0 : 1400, 'var(--ease-out)');
-      await wait(reduce ? 0 : 650);
+      await wait(reduce ? 0 : 450);
+      rLayer.style.transition = 'none'; rLayer.style.opacity = 0; show(rLayer); fade(rLayer, 1, 950);
+      setT(rPlane, rf, reduce ? 0 : 6000, DRIFT_EASE);
+      await wait(reduce ? 0 : 950);
       hide(uLayer); uT(unitRest(u));
     }
   }
@@ -473,31 +506,36 @@
   }
   var dotOnlyFor = function (r) { [].forEach.call(dotsEl.children, function (d) { d.classList.toggle('on', d._room === r); }); };
 
+  // One continuous move from the room we are in to the next: the camera lifts over the whole plan and comes down into the next
+  // room without stopping, the photo we leave dissolves away early, and the next one dissolves in before the camera has landed.
   async function crossTo(r, toEnd) {
     if (state.busy) return;
-    state.busy = true;
-    var u = state.unit, from = state.room, v = g3(u) ? u._3d : null, pull = null;
-    barOn(false);
-    // 1) the photo fades away while the camera pulls back out to the whole plan
+    state.busy = true; pendingIdx = null;
+    while (fading) await wait(40);                    // let a photo crossfade in progress finish first
+    var u = state.unit, from = state.room, v = g3(u) ? u._3d : null;
+    var T = reduce ? 0 : 3400, idx = toEnd ? r.photos.length - 1 : 0;
+    barOn(false); preload(r.photos[idx].src);
     uLayer.style.transition = 'none'; uLayer.style.opacity = 1; show(uLayer);
-    if (v) { fit3d(u); v.interactive = false; v.setRig(from.plan ? v.presets.room(from.plan) : 'rest'); pull = v.flyTo('rest', reduce ? 0 : 1100, v.ease.inOut); }
-    else setT(uPlane, unitRest(u));
-    fade(rLayer, 0, reduce ? 0 : 600); await wait(reduce ? 0 : 600); hide(rLayer);
-    if (pull) await pull;
-    // 2) a beat on the overview: only the next area's hotspot lights up
-    if (r.plan) { dotOnlyFor(r); await wait(reduce ? 0 : 500); }
-    // 3) zoom back in to the next area
-    state.room = r; state.idx = toEnd ? r.photos.length - 1 : 0;
-    await loadImg(rImg, r.photos[state.idx].src); sizeRoom(); rImg.classList.remove('swap');
-    var rf = roomFit();
-    if (r.plan) await diveIntoRoom(u, r, rf);
-    else {                                            // an area with no spot on the plan (patio, grounds): dissolve in
-      setT(rPlane, rf); rLayer.style.transition = 'none'; rLayer.style.opacity = 0; show(rLayer);
-      fade(rLayer, 1, reduce ? 0 : 700); await wait(reduce ? 0 : 700); hide(uLayer);
-    }
-    hideDots();
-    buildRoomUI(u, r); setPhoto(state.idx, true);
-    barOn(true); state.busy = false;
+    var arc = null;
+    if (v) {
+      fit3d(u); v.interactive = false; v.setRig(from.plan ? v.presets.room(from.plan) : 'rest');
+      arc = r.plan ? v.flyTo(v.presets.room(r.plan), T, v.ease.inOut, v.presets.rest().dist * 1.02)
+                   : v.flyTo('rest', T * 0.6, v.ease.inOut);
+    } else setT(uPlane, unitRest(u));
+    // 1) the photo we are leaving dissolves while the camera is already rising
+    fade(rLayer, 0, T * 0.3); await wait(T * 0.3);
+    // 2) behind the clear layer, bring in the next area; its hotspot lights as the camera passes over the plan
+    state.room = r; state.idx = idx;
+    if (r.plan) dotOnlyFor(r);
+    await showPhotoNow(r.photos[idx].src);
+    buildRoomUI(u, r); syncPhotoUI();
+    settle(slots[act], 1.1, reduce ? 0 : 6500);
+    await wait(T * 0.3);
+    // 3) it dissolves in while the camera is still descending, so the arrival is one motion
+    fade(rLayer, 1, T * 0.4);
+    await Promise.all([arc, wait(T * 0.4)]);
+    hide(uLayer); hideDots(); barOn(true);
+    state.busy = false;
   }
 
   // next / previous: within a room's photos first, then on to the neighbouring area (looping at both ends)
@@ -513,7 +551,7 @@
   var play = { on: false, timer: 0, endRoom: null };
   var dwellMs = function () {                                   // ?dwell=NNN overrides it (used by the tests)
     var q = Number(new URLSearchParams(location.search).get('dwell'));
-    return q > 0 ? q : ((D.viewer && D.viewer.autoplayMs) || 3500);
+    return q > 0 ? q : ((D.viewer && D.viewer.autoplayMs) || 4500);
   };
   function updatePlayUI() {
     $('rbPlay').textContent = play.on ? 'Pause' : 'Play tour'; $('rbPlay').setAttribute('aria-pressed', String(play.on));
@@ -558,7 +596,7 @@
     u.rooms.forEach(function (x) {
       var b = el('button', '', x.name); b.type = 'button';
       if (x === r) b.setAttribute('aria-current', 'true');
-      b.addEventListener('click', function () { stopPlay(); if (x !== state.room) enterRoom(x, true); });
+      b.addEventListener('click', function () { stopPlay(); if (x !== state.room) crossTo(x, false); });
       chips.appendChild(b);
     });
     var th = $('thumbs'); th.innerHTML = '';
@@ -572,17 +610,28 @@
     var anywhere = r.photos.length > 1 || tourOrder(u).length > 1; $('prev').hidden = $('next').hidden = !anywhere; th.hidden = r.photos.length < 2;
   }
 
-  async function setPhoto(i, instant) {
-    var r = state.room, n = r.photos.length; state.idx = (i + n) % n;
-    updateNav();                                  // the Next/Previous labels follow the index at once, not after the image loads
-    var p = r.photos[state.idx];
-    if (!instant) { rImg.classList.add('swap'); await wait(200); }
-    await loadImg(rImg, p.src); sizeRoom(); setT(rPlane, roomFit());
-    rImg.alt = p.caption || r.name; rImg.classList.remove('swap');
-    $('rbCaption').textContent = (n > 1 ? (state.idx + 1) + ' / ' + n + ' · ' : '') + (p.caption || '');
+  function syncPhotoUI() {                             // caption, thumbnails and the Next/Previous labels for state.room / state.idx
+    var r = state.room, n = r.photos.length, p = r.photos[state.idx];
+    updateNav();
+    var cap = $('rbCaption'), text = (n > 1 ? (state.idx + 1) + ' / ' + n + ' · ' : '') + (p.caption || '');
+    if (cap.textContent !== text) {                    // fade the words over, rather than snapping them
+      cap.style.opacity = 0; clearTimeout(syncPhotoUI._t);
+      syncPhotoUI._t = setTimeout(function () { cap.textContent = text; cap.style.opacity = 1; }, reduce ? 0 : 180);
+    }
     [].forEach.call($('thumbs').children, function (b, k) {
       if (k === state.idx) { b.setAttribute('aria-current', 'true'); b.scrollIntoView({ block: 'nearest', inline: 'center' }); } else b.removeAttribute('aria-current');
     });
+  }
+  var fading = false, pendingIdx = null;
+  async function setPhoto(i, instant) {
+    var r = state.room, n = r.photos.length; state.idx = (i + n) % n;
+    var p = r.photos[state.idx], alt = p.caption || r.name;
+    syncPhotoUI();
+    if (instant) { await showPhotoNow(p.src); rImg.alt = alt; return; }
+    if (fading) { pendingIdx = state.idx; return; }  // quick presses: the latest one wins once this fade is done
+    fading = true;
+    try { await crossfadePhoto(p.src, alt, play.on ? 1100 : 700); } finally { fading = false; }
+    if (pendingIdx !== null) { var k = pendingIdx; pendingIdx = null; return setPhoto(k); }
   }
 
   async function back() {
@@ -600,10 +649,10 @@
       if (g3(u)) {                                                    // start inside the room, then pull back out to the model
         fit3d(u); if (r.plan) u._3d.setRig(u._3d.presets.room(r.plan));
         uLayer.style.transition = 'none'; uLayer.style.opacity = 1; show(uLayer);
-        retreat = u._3d.flyTo('rest', reduce ? 0 : 1200, u._3d.ease.inOut);
+        retreat = u._3d.flyTo('rest', reduce ? 0 : 1600, u._3d.ease.inOut);
       } else { setT(uPlane, unitRest(u)); uLayer.style.transition = 'none'; uLayer.style.opacity = 1; show(uLayer); }
       if (played) { hide(rLayer); endClip(); }
-      else { fade(rLayer, 0, reduce ? 0 : 600); await wait(reduce ? 0 : 600); hide(rLayer); }
+      else { fade(rLayer, 0, reduce ? 0 : 900); await wait(reduce ? 0 : 900); hide(rLayer); }
       if (retreat) { await retreat; u._3d.interactive = true; }
       app.dataset.view = 'unit'; state.view = 'unit';
       panelOn(true); showDots(100); state.busy = false;
