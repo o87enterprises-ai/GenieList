@@ -102,6 +102,10 @@ h1{font:600 clamp(30px,3.4vw,42px)/1.05 var(--serif);margin:0}
 .p-price{display:flex;flex-direction:column;margin-bottom:12px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
 .p-price strong{font:600 34px var(--serif);color:var(--accent);letter-spacing:0;line-height:1.1}
 .p-copy{margin:0 0 16px;font-size:15px}
+.p-feats{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:5px;color:var(--mut);font-size:14px}
+.p-feats li{position:relative;padding-left:15px}
+.p-feats li::before{content:"·";position:absolute;left:3px;color:var(--accent);font-weight:700}
+.p-note{margin:16px 0 0;font-size:12px;line-height:1.5;color:var(--mut)}
 .p-rooms{display:flex;flex-direction:column;gap:6px;margin-bottom:18px}
 .p-rooms button{display:flex;justify-content:space-between;align-items:baseline;gap:10px;text-align:left;padding:11px 14px;background:var(--card);
   border:1px solid var(--line);cursor:pointer;transition:border-color .15s,background .15s}

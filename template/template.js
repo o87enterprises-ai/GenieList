@@ -336,13 +336,16 @@
   function buildUnitUI(u, z) {
     var P = D.property;
     $('pEyebrow').textContent = [unitField(u, 'status'), P.type, P.mls && 'MLS #' + P.mls].filter(Boolean).join(' · ');
-    $('pTitle').textContent = u.name || z.label;
+    $('pTitle').textContent = (ZONES.length === 1 && P.address) ? P.address + (P.city ? ', ' + P.city + ', ' + P.state + ' ' + P.zip : '') : (u.name || z.label);
     var sp = $('pSpecs'); sp.innerHTML = '';
     [[unitField(u, 'beds'), 'Bedrooms'], [unitField(u, 'baths'), 'Baths'], [Number(unitField(u, 'sqft')).toLocaleString(), 'Sq Ft']].forEach(function (s) {
       var d = el('div'); d.appendChild(el('strong', '', s[0])); d.appendChild(el('span', '', s[1])); sp.appendChild(d);
     });
     $('pPrice').textContent = money(unitField(u, 'price'));
     $('pCopy').textContent = (u.copy || P.blurb || '') + (P.hoa ? ' HOA ' + money(P.hoa) + '/mo.' : '');
+    var fe = $('pFeats'); fe.innerHTML = '';
+    (P.built ? ['Built ' + P.built] : []).concat(P.features || []).forEach(function (f) { var li = document.createElement('li'); li.textContent = f; fe.appendChild(li); });
+    $('pNote').textContent = 'Floor plan and photos are from the active listing. The 3D layout is built from the plan and is not a survey.';
     var link = $('pLink'); if (P.url) { link.href = P.url; link.hidden = false; } else link.hidden = true;
 
     var list = $('pRooms'); list.innerHTML = ''; dotsEl.innerHTML = ''; dotRefs = [];
