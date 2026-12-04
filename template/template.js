@@ -442,6 +442,9 @@
         uLayer.style.transition = 'none'; uLayer.style.opacity = 0; show(uLayer); fade(uLayer, 1, 800);
         await wait(reduce ? 0 : 850); hide(bLayer);
         await runBreakdown(u, false);
+        if (document.documentElement.classList.contains('embed-mode') && window.parent !== window) {
+          try { window.parent.postMessage({ type: 'tour-breakdown-done' }, location.origin); } catch (e) {}
+        }
       } else {
         v.setStage({ roof: 1, sep: 1, cut: 1 }); v.setRig('top');
         uLayer.style.transition = 'none'; uLayer.style.opacity = played ? 1 : 0; show(uLayer);
@@ -808,5 +811,5 @@
     report({ errors: ['Could not load listing data: ' + err.message + '. Serve over http (python3 -m http.server), not file://'], warnings: [] });
   });
 
-  window.__template = { begin: function () { if (state.view === 'building' && !state.busy && ZONES.length === 1) enterUnit(ZONES[0]); }, validate: validate, state: state, is3d: function () { return !!g3(state.unit); }, order: function () { return tourOrder(state.unit).map(function (r) { return r.id; }); }, playing: function () { return play.on; } };
+  window.__template = { begin: function () { if (state.view === 'building' && !state.busy && ZONES.length === 1) enterUnit(ZONES[0]); }, validate: validate, state: state, is3d: function () { return !!g3(state.unit); }, order: function () { return tourOrder(state.unit).map(function (r) { return r.id; }); }, playing: function () { return play.on; }, startTour: function () { if (state.view === 'unit' && !state.busy && !play.on) startPlay(); } };
 })();
