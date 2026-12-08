@@ -38,7 +38,8 @@ window.GLSite = (function () {
   function looks() { app.say(''); app.view('vLook'); }
   Object.keys(LOOKS).forEach(function (key) {
     var b = el('button', '', 'look ' + key); b.type = 'button';
-    var art = el('span', '', 'art'); art.setAttribute('aria-hidden', 'true'); art.appendChild(el('i')); art.appendChild(el('b', key === 'showcase' ? 'Home' : 'Name'));
+    var art = el('img', '', 'art'); art.alt = ''; art.width = 600; art.height = 1200; art.loading = 'lazy';
+    if (GL.demo) art.src = '/demo/looks/' + key + '.jpg';   // the approved designs; sample people, so demo only
     b.appendChild(art); b.appendChild(el('strong', LOOKS[key][0])); b.appendChild(el('small', LOOKS[key][1]));
     b.onclick = function () { form(key, null); };
     $('looks').appendChild(b);

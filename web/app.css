@@ -177,22 +177,13 @@ select option{background:var(--midnight);color:#fff}
 .fields{display:flex;flex-direction:column;gap:18px}
 input[type=file]{font-size:13px}
 
-/* a small picture of each look, drawn in that look's own colours */
+/* each look is chosen by a picture of the finished design */
 .looks{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0 22px}
 .look{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 10px 14px;border:1px solid var(--line);border-radius:22px;background:var(--panel);text-align:left;cursor:pointer;transition:transform .6s var(--ease),border-color .3s}
 .look:hover{transform:translateY(-5px);border-color:var(--accent)}
 .look strong{margin-top:10px;font-weight:500;font-size:17px}
 .look small{color:var(--mut);font:italic 15px var(--serif)}
-.art{position:relative;display:block;width:100%;aspect-ratio:4/5;overflow:hidden;border-radius:14px;isolation:isolate}
-.art b{position:absolute;left:0;right:0;top:24%;text-align:center;font:600 clamp(26px,5vw,52px)/1 var(--sans);letter-spacing:-.06em}
-.art i{position:absolute;z-index:1;left:25%;right:25%;bottom:-6%;height:58%;border-radius:50% 50% 12% 12%/42% 42% 8% 8%}
-.director .art{background:radial-gradient(circle at 50% 48%,#ffb066 0,#ff5a1f 28%,#2c0d06 62%,#0d0807)}
-.director .art b{color:#f5ede5}.director .art i{background:#120b09}
-.editorial .art{background:#eeece8}
-.editorial .art b{color:#0e0e0e;text-transform:uppercase;font-weight:800}.editorial .art i{background:linear-gradient(#777,#0e0e0e)}
-.showcase .art{background:linear-gradient(#fff,#e3e6ea)}
-.showcase .art b{color:#1b2433;font:500 clamp(28px,5.4vw,56px)/1 'Bodoni Moda',var(--serif)}
-.showcase .art i{left:12%;right:12%;bottom:0;height:52%;border-radius:0;background:#3a4556;clip-path:polygon(0 38%,50% 0,100% 38%,100% 100%,0 100%)}
+.art{display:block;width:100%;height:auto;aspect-ratio:1/2;object-fit:cover;border-radius:14px}
 
 @media (max-width:700px){
   .looks{grid-template-columns:1fr 1fr}
