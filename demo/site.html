@@ -75,7 +75,7 @@
       if (!made) return fail('The tour behind this page is no longer on this device.');
       return made.then(function (data) {
         var f = document.createElement('iframe');
-        f.title = site.title; f.src = '/sites/' + site.look + '/?data=' + encodeURIComponent(blob(data));
+        f.title = site.title; f.src = '/sites/' + site.look + '/?data=' + encodeURIComponent(blob(data)) + '&palette=' + encodeURIComponent(site.palette || '');
         document.title = site.title;
         document.body.prepend(f);
         GL.visit('site', site.title);

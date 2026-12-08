@@ -41,7 +41,10 @@ window.GLSite = (function () {
     var art = el('img', '', 'art'); art.alt = ''; art.width = 600; art.height = 1200; art.loading = 'lazy';
     if (GL.demo) art.src = '/demo/looks/' + key + '.jpg';   // the approved designs; sample people, so demo only
     b.appendChild(art); b.appendChild(el('strong', LOOKS[key][0])); b.appendChild(el('small', LOOKS[key][1]));
-    b.onclick = function () { form(key, null); };
+    // first the look in all its colours, then the details
+    b.onclick = function () {
+      GLStyles.ask(key, LOOKS[key][0], function (p) { return '/demo/looks/' + key + (p === GLPalettes.all[key][0].id ? '' : '-' + p) + '.jpg'; }, function () { form(key, null); });
+    };
     $('looks').appendChild(b);
   });
 
@@ -95,7 +98,8 @@ window.GLSite = (function () {
       else { v.portraitRef = photo; Object.assign(agent, v); title = v.name + ' · ' + LOOKS[look][0]; }
       localStorage.setItem('gl_demo_agent', JSON.stringify(agent));
       var id = editing ? editing.id : crypto.randomUUID();
-      var site = { id: id, look: look, title: title, slug: editing ? editing.slug : slugify(home ? v.address : v.name) + '-' + id.slice(0, 6), home: home ? v : null };
+      var site = { id: id, look: look, title: title, slug: editing ? editing.slug : slugify(home ? v.address : v.name) + '-' + id.slice(0, 6), home: home ? v : null,
+        palette: editing ? editing.palette : GLPalettes.chosen(look) };
       keep([site].concat(sites().filter(function (x) { return x.id !== id; })));
       list(); app.say('Your page is ready. Press View.');
     }).catch(function (err) { app.say(err.message, true); }).finally(function () { go.disabled = false; });

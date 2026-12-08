@@ -320,10 +320,29 @@ window.GLArt = (function () {
     grain(g, W, H, .16);
   }
 
+  // a drawing context that swaps the design's colours for the chosen colourway as it paints
+  function tinted(c, look, palette) {
+    var g = c.getContext('2d'), P = window.GLPalettes, m = P.map(look, palette || P.chosen(look));
+    if (!m) return g;
+    var swap = function (v) { return typeof v === 'string' ? P.colour(m, v) : v; };
+    ['fillStyle', 'strokeStyle', 'shadowColor'].forEach(function (key) {
+      var own = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, key);
+      Object.defineProperty(g, key, { configurable: true, get: function () { return own.get.call(g); }, set: function (v) { own.set.call(g, swap(v)); } });
+    });
+    ['createLinearGradient', 'createRadialGradient'].forEach(function (key) {
+      g[key] = function () {
+        var grad = CanvasRenderingContext2D.prototype[key].apply(g, arguments), add = grad.addColorStop.bind(grad);
+        grad.addColorStop = function (at, v) { add(at, swap(v)); };
+        return grad;
+      };
+    });
+    return g;
+  }
+
   var CARDS = { director: directorCard, editorial: editorialCard, showcase: function (g, W, H, d) { showcase(g, W, H, d, 'card'); } };
   function card(look, data) {
     var c = canvas(1875, 1275);
-    CARDS[look](c.getContext('2d'), c.width, c.height, data);
+    CARDS[look](tinted(c, look), c.width, c.height, data);
     return c;
   }
 
@@ -367,9 +386,9 @@ window.GLArt = (function () {
     }).catch(function () { fonts = null; throw new Error('The lettering for the designs could not load. Check your connection and try again.'); }));
   }
 
-  function draw(look, format, data) {
+  function draw(look, format, data, palette) {
     var c = canvas(format[2], format[3]);
-    LOOKS[look](c.getContext('2d'), c.width, c.height, data, format[0]);
+    LOOKS[look](tinted(c, look, palette), c.width, c.height, data, format[0]);
     return c;
   }
 

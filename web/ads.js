@@ -4,6 +4,8 @@ window.GLAds = (function () {
   var app = window.GLApp, el = app.el, studio = window.GLStudio;
   var NAMES = { director: 'Director', editorial: 'Editorial', showcase: 'Showcase' };
   var list = [], pick = 0, look = '', run = 0, urls = [];
+  // Ads asks for itself, even when the colours were already agreed for a site
+  var agreed = function () { return studio.read('gl_demo_adlooks', []).indexOf(look) >= 0; };
 
   function chips(box, labels, on, choose) {
     box.textContent = '';
@@ -19,9 +21,11 @@ window.GLAds = (function () {
     var s = list[pick], mine = ++run;
     if (s.looks.indexOf(look) < 0) look = s.looks[0];
     chips($('adAbout'), list.map(function (x) { return x.label; }), pick, function (i) { pick = i; show(); });
-    chips($('adLook'), s.looks.map(function (l) { return NAMES[l]; }), s.looks.indexOf(look), function (i) { look = s.looks[i]; show(); });
+    chips($('adLook'), s.looks.map(function (l) { return NAMES[l]; }), s.looks.indexOf(look), function (i) { look = s.looks[i]; show(); colours(); });
     var out = $('adOut'); out.textContent = '';
     urls.forEach(URL.revokeObjectURL); urls = [];
+    // nothing to download until they have seen the colours and agreed
+    if (!agreed()) return;
     app.say('Drawing your ads…');
     studio.data(s).then(function (data) {
       // one at a time, so a phone is not asked to hold four big pictures at once
@@ -46,6 +50,23 @@ window.GLAds = (function () {
     }).then(function () { if (mine === run) app.say(''); }).catch(function (e) { app.say(e.message, true); });
   }
 
+  // their own ad in each colourway
+  function colours() {
+    var s = list[pick], l = look;
+    var data = studio.data(s);
+    GLStyles.ask(l, NAMES[l] + ' ads', function (p) {
+      return data.then(function (d) {
+        var big = GLArt.draw(l, GLArt.formats[1], d, p), small = document.createElement('canvas');
+        small.width = 540; small.height = 675;
+        small.getContext('2d').drawImage(big, 0, 0, 540, 675);
+        return small.toDataURL('image/jpeg', .88);
+      });
+    }, function () {
+      localStorage.setItem('gl_demo_adlooks', JSON.stringify(studio.read('gl_demo_adlooks', []).filter(function (x) { return x !== l; }).concat(l)));
+      show();
+    });
+  }
+
   function open() {
     app.say(''); app.view('vAds');
     list = studio.subjects();
@@ -54,7 +75,9 @@ window.GLAds = (function () {
     if (!list.length) { $('adOut').textContent = ''; return; }
     if (pick >= list.length) pick = 0;
     show();
+    if (!agreed()) colours();
   }
+  $('adColours').onclick = colours;
 
   return { open: open };
 })();

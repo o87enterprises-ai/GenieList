@@ -185,7 +185,19 @@ input[type=file]{font-size:13px}
 .look small{color:var(--mut);font:italic 15px var(--serif)}
 .art{display:block;width:100%;height:auto;aspect-ratio:1/2;object-fit:cover;border-radius:14px}
 
+/* the colour showcase */
+.styles{width:min(920px,94vw);max-height:92vh;padding:22px;border:1px solid var(--line);border-radius:26px;background:var(--midnight);color:#fff}
+.styles::backdrop{background:#000c;backdrop-filter:blur(6px)}
+.styles .lede{margin:4px 0 14px;color:#ffffffb3}
+.swatches{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 24px)/3);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory}
+.swatch{display:flex;flex-direction:column;gap:8px;padding:8px;border:2px solid transparent;border-radius:20px;background:#ffffff0d;color:inherit;cursor:pointer;scroll-snap-align:start}
+.swatch[aria-pressed=true]{border-color:var(--lilac)}
+.swatch img{display:block;width:100%;height:auto;border-radius:13px}
+.styles .row2{position:sticky;bottom:-22px;margin:14px -22px -22px;padding:14px 22px;background:var(--midnight)}
+.styles .link{color:#ffffffb3}
+
 @media (max-width:700px){
+  .swatches{grid-auto-columns:72%}
   .looks{grid-template-columns:1fr 1fr}
   nav{width:62px;padding:8px}nav button{padding:11px}nav button span,nav small{display:none}
   .word{top:33%}.tiles{gap:7px}.tile{aspect-ratio:1/1.12;border-radius:18px;font-size:12px;gap:8px}.tile svg{width:25px;height:25px}
