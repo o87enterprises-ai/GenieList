@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:db": "node --test \"db/test/*.test.mjs\""
+    "test:db": "node --test \"db/test/*.test.mjs\"",
+    "deploy:demo": "wrangler deploy -c wrangler.demo.jsonc",
+    "feedback": "node scripts/feedback.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1"

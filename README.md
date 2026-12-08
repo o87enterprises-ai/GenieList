@@ -35,6 +35,17 @@ wrangler dev --var SUPABASE_URL:http://127.0.0.1:8799 --var SUPABASE_ANON_KEY:lo
 The Supabase project is `genielist` (migrations applied, keys in `wrangler.jsonc`). To go live: `wrangler deploy`, then set
 the project's Authentication > URL Configuration > Site URL to the Worker address so confirmation emails link back.
 
+## Demo
+
+A copy with no sign-in and no database, for people to try the flow (`demo/`, `wrangler.demo.jsonc`). Tours and
+photos stay in the visitor's browser, so a "published" link only opens on that device. A Feedback button saves notes
+to Cloudflare KV.
+
+```
+npm run deploy:demo    # publish the demo
+npm run feedback       # read what people sent
+```
+
 ## Try the tour tools on the sample
 
 ```

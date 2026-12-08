@@ -3,6 +3,7 @@
   "configurations": [
     { "name": "mock-supabase", "runtimeExecutable": "node", "runtimeArgs": ["dev/mock-supabase.mjs"], "port": 8799 },
     { "name": "app", "runtimeExecutable": "cmd", "runtimeArgs": ["/c", "wrangler", "dev", "--port", "8787", "--var", "SUPABASE_URL:http://127.0.0.1:8799", "--var", "SUPABASE_ANON_KEY:local-test"], "port": 8787 },
+    { "name": "demo", "runtimeExecutable": "cmd", "runtimeArgs": ["/c", "wrangler", "dev", "-c", "wrangler.demo.jsonc", "--port", "8789"], "port": 8789 },
     { "name": "app-live-db", "runtimeExecutable": "cmd", "runtimeArgs": ["/c", "wrangler", "dev", "--port", "8788"], "port": 8788 }
   ]
 }
