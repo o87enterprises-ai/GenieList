@@ -24,9 +24,9 @@
   var icon = function (name) { var t = document.createElement('template'); t.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + '</svg>'; return t.content.firstChild; };
   [].forEach.call(document.querySelectorAll('[data-icon]'), function (n) { n.prepend(icon(n.dataset.icon)); });
 
-  // One tap per job. Only Tour is built so far; the rest say so instead of pretending.
-  var TILES = [['Site', 'globe', /site|web|page/i], ['Post', 'send', /post|social/i], ['Ads', 'megaphone', /\bads?\b|advert/i], ['Tour', 'box', /tour|3d|listing|photo/i],
-    ['Leads', 'users', /lead|buyer|client/i], ['Mail', 'mail', /mail|postcard|farm/i], ['Charts', 'chart', /chart|visit|stat/i], ['Performance', 'search', /perform|competit|rank|google|seo|search/i]];
+  // One tap per job, in the order they are done (the same order as the walkthrough). Tiles that don't work yet say so.
+  var TILES = [['Tour', 'box', /tour|3d|listing|photo/i], ['Site', 'globe', /site|web|page/i], ['Leads', 'users', /lead|buyer|client/i], ['Ads', 'megaphone', /\bads?\b|advert/i],
+    ['Post', 'send', /post|social/i], ['Mail', 'mail', /mail|postcard|farm/i], ['Charts', 'chart', /chart|visit|stat/i], ['Performance', 'search', /perform|competit|rank|google|seo|search/i]];
   var works = function (label) { return label === 'Tour' || ((label === 'Site' || label === 'Leads' || label === 'Charts' || label === 'Performance' || label === 'Ads' || label === 'Post' || label === 'Mail') && !!GL.demo); };
   function open_(label) {
     if (label === 'Tour') return home_tours();
@@ -234,7 +234,8 @@
     e.preventDefault(); say('');
     var q = e.target.q.value.trim(); if (!q) return;
     e.target.reset();
-    var hit = TILES.filter(function (t) { return t[2].test(q); })[0];
+    // Tour is tried last: "post my listing" means Post
+    var hit = TILES.slice(1).concat(TILES[0]).filter(function (t) { return t[2].test(q); })[0];
     if (hit) open_(hit[0]); else say('I can only open things for now. Try "tour".');
   };
   $('newBtn').onclick = function () {
