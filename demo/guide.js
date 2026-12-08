@@ -75,7 +75,7 @@
     },
     visit('vLeads', 'Leads', 'Every message from your pages and tours lands here. Tap a number or email to answer.'),
     visit('vAds', 'Ads', 'Your ads are drawn for you. Choose a look and press Download.'),
-    visit('vPost', 'Post', 'Two weeks of posts. Copy the words, download the picture, and post it yourself.'),
+    visit('vPost', 'Post', 'Your best time to post next, and two weeks of posts. Copy the words, download the picture, and post it yourself.'),
     visit('vMail', 'Mail', 'Find homes on the map or upload a list, then download your postcards.'),
     visit('vCharts', 'Charts', 'See how often your pages and tours are opened.'),
     visit('vPerf', 'Performance', 'Type your website and a competitor’s, then press Check them.'),
