@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Showcase</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;0,6..96,600;1,6..96,400&family=Manrope:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="showcase.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="#top" data-t="brokerage"></a>
+  <nav><a href="#rooms">Rooms</a><a href="#plan">Plan</a><a href="#setting">Setting</a></nav>
+  <a class="pill" href="#visit">Arrange a showing</a>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <p class="kicker" data-t="kicker"></p>
+    <h1 class="word" aria-label=""></h1>
+    <div class="house"><canvas></canvas></div>
+    <div class="hero-foot">
+      <div><h2 data-t="address"></h2><p data-t="cityline"></p></div>
+      <div class="right"><h2 data-t="price"></h2><p data-t="specline"></p></div>
+    </div>
+  </section>
+
+  <section class="statement">
+    <p class="say" data-t="blurb"></p>
+    <dl class="figures"></dl>
+  </section>
+
+  <section class="rooms" id="rooms">
+    <header class="head"><span>01</span><h3>The rooms</h3></header>
+    <div class="room-list"></div>
+  </section>
+
+  <section class="plan" id="plan">
+    <header class="head"><span>02</span><h3>The plan</h3></header>
+    <div class="stage"></div>
+    <ul class="sizes"></ul>
+    <div class="plan-foot"><a class="pill light" data-tour>Take the full tour</a><small>Furniture in the 3D view is illustrative.</small></div>
+  </section>
+
+  <section class="setting" id="setting">
+    <header class="head"><span>03</span><h3>The setting</h3></header>
+    <div class="strip"><div class="track"></div></div>
+    <ul class="features"></ul>
+  </section>
+
+  <section class="visit" id="visit">
+    <h3>Come and<br><em>see it.</em></h3>
+    <form novalidate>
+      <label>Name<input name="name" autocomplete="name" required></label>
+      <label>Phone or email<input name="reach" required></label>
+      <label>Message<input name="note"></label>
+      <button class="pill" type="submit">Request a showing</button>
+      <p class="note" role="status"></p>
+    </form>
+    <div class="agent"><b data-t="agent"></b><span data-t="agentline"></span><a data-phone></a></div>
+    <small class="legal" data-t="legal"></small>
+  </section>
+</main>
+
+<script src="../../template/vendor/three.min.js"></script>
+<script src="../../template/furnish.js"></script>
+<script src="../../template/unit3d.js"></script>
+<script src="../cutout.js"></script>
+<script src="showcase.js"></script>
+<script src="../lead.js"></script>
+</body>
+</html>

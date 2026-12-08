@@ -26,10 +26,12 @@
 
   // One tap per job. Only Tour is built so far; the rest say so instead of pretending.
   var TILES = [['Site', 'globe', /site|web|page/i], ['Post', 'send', /post|social/i], ['Ads', 'megaphone', /\bads?\b|advert/i], ['Tour', 'box', /tour|3d|listing|photo/i],
-    ['Leads', 'users', /lead|buyer|client/i], ['Mail', 'mail', /mail|postcard|farm/i], ['Charts', 'chart', /chart|visit|stat/i], ['Google', 'search', /google|seo|search/i]];
+    ['Leads', 'users', /lead|buyer|client/i], ['Mail', 'mail', /mail|postcard|farm/i], ['Charts', 'chart', /chart|visit|stat/i], ['Performance', 'search', /perform|competit|rank|google|seo|search/i]];
+  var works = function (label) { return label === 'Tour' || ((label === 'Site' || label === 'Leads' || label === 'Charts' || label === 'Performance' || label === 'Ads' || label === 'Post' || label === 'Mail') && !!GL.demo); };
   function open_(label) {
     if (label === 'Tour') return home_tours();
-    say(label + ' is coming soon. Tour works today.');
+    if (works(label)) return ({ Site: GLSite, Leads: GLLeads, Charts: GLCharts, Performance: GLPerf, Ads: GLAds, Post: GLPost, Mail: GLMail })[label].open();
+    say(label + ' is coming soon.');
   }
   var pro = function () { return localStorage.getItem('genielist.pro') === '1'; };
   function button(label, ic, onClick, soon, cls) {
@@ -38,14 +40,14 @@
     b.onclick = onClick; return b;
   }
   TILES.forEach(function (t) {
-    var soon = t[0] !== 'Tour';
+    var soon = !works(t[0]);
     $('tiles').appendChild(button(t[0], t[1], function () { say(''); open_(t[0]); }, soon, 'tile' + (soon ? ' soon' : '')));
     $('menu').appendChild(button(t[0], t[1], function () { say(''); view(GL.user() ? 'vHome' : 'vAuth'); open_(t[0]); }, soon));
   });
   $('menu').appendChild(button('Settings', 'gear', function () { say(''); view('vSettings'); }));
 
   function view(name) {
-    ['vAuth', 'vHome', 'vTours', 'vNew', 'vSettings'].forEach(function (v) { $(v).hidden = v !== name; });
+    ['vAuth', 'vHome', 'vTours', 'vNew', 'vSite', 'vLook', 'vSiteForm', 'vLeads', 'vCharts', 'vPerf', 'vAds', 'vPost', 'vMail', 'vSettings'].forEach(function (v) { $(v).hidden = v !== name; });
     var u = GL.user(); $('who').textContent = (u && u.email) || '';
     $('meBtn').hidden = !u; $('meBtn').textContent = u ? u.email.slice(0, 2).toUpperCase() : '';
     $('menu').hidden = !u || !pro();
@@ -204,6 +206,9 @@
     $('newGo').textContent = i === steps.length - 1 ? 'Make my tour' : 'Next';
     var first = steps[i].querySelector('input:not([type=file])'); if (first) first.focus();
   }
+
+  // what the Site tile (sites.js) shares with this file
+  window.GLApp = { el: el, say: say, view: view, home: home, toCanvas: toCanvas, jpeg: jpeg };
 
   /* ---------------- wiring ---------------- */
   $('authSwap').onclick = function () {

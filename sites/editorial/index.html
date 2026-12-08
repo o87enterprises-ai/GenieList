@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Editorial</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="editorial.css">
+</head>
+<body>
+<main id="top">
+  <section class="cover">
+    <div class="strip"><span data-t="areaLine"></span><a data-phone></a></div>
+    <header class="nav">
+      <nav><a href="#services">Services</a><a href="#work">Work</a></nav>
+      <a class="mark" href="#top"><b data-t="word"></b><small data-t="name"></small></a>
+      <nav><a href="#about">About</a><a href="#contact">Contact</a></nav>
+    </header>
+    <div class="stage">
+      <p class="creed"></p>
+      <h1></h1>
+      <div class="figure"><canvas role="img"></canvas></div>
+      <div class="actions"><a class="btn" href="#contact">Start a conversation</a><a class="link" href="#work">See the homes <i>▸</i></a></div>
+      <p class="role"><b data-t="title"></b><span data-t="brokerage"></span></p>
+    </div>
+  </section>
+
+  <section class="band" id="services"><ol></ol></section>
+
+  <section class="story" id="about">
+    <div class="words">
+      <small>The approach</small>
+      <h2></h2>
+      <p class="say" data-t="about"></p>
+    </div>
+    <figure class="wipe"><img alt=""></figure>
+  </section>
+
+  <section class="work" id="work">
+    <header class="head"><h2>On the market</h2><span data-t="areaHead"></span></header>
+    <div class="homes"></div>
+  </section>
+
+  <div class="marquee" aria-label="Areas served"><div class="run"></div></div>
+
+  <section class="contact" id="contact">
+    <h2><span>Let’s talk.</span></h2>
+    <a class="call" data-phone></a>
+    <form novalidate>
+      <label>Name<input name="name" autocomplete="name" required></label>
+      <label>Phone or email<input name="reach" required></label>
+      <label>What are you planning?<input name="note"></label>
+      <button class="btn" type="submit">Send</button>
+      <p class="note" role="status"></p>
+    </form>
+  </section>
+
+  <footer class="foot">
+    <p><b data-t="name"></b><span data-t="signline"></span><span>Equal Housing Opportunity</span></p>
+    <div class="ghost" aria-hidden="true" data-t="word"></div>
+  </footer>
+</main>
+<script src="../cutout.js"></script>
+<script src="editorial.js"></script>
+<script src="../lead.js"></script>
+</body>
+</html>

@@ -7,7 +7,7 @@
 (function () {
   var TAU = Math.PI * 2;
   var FULL_H = 21;        // full ceiling height at the same scale (about 8 ft): the shell and roof of the exploded view
-  var WALL_H = 13;        // about 5 ft at typical plan scale: a dollhouse cutaway, low enough to see into every room
+  var WALL_H = 11.5;        // about 5 ft at typical plan scale: a dollhouse cutaway, low enough to see into every room
   var FOV = 30;           // narrow field of view reads as "isometric-ish" without the distortion of a wide lens
 
   function supported() {
@@ -25,20 +25,36 @@
   var lerp = function (a, b, t) { return a + (b - a) * t; };
   function angleLerp(a, b, t) { var d = ((b - a + Math.PI) % TAU + TAU) % TAU - Math.PI; return a + d * t; }
 
+  // wide walnut-oak planks with their own tone and grain; the same picture every time
   function woodTexture() {
-    var c = document.createElement('canvas'); c.width = c.height = 256;
-    var g = c.getContext('2d');
-    g.fillStyle = '#7d5738'; g.fillRect(0, 0, 256, 256);
-    for (var y = 0; y < 8; y++) for (var x = 0; x < 2; x++) {
-      var t = (y * 37 + x * 71) % 19;
-      g.fillStyle = 'hsl(' + (26 + t % 6) + ',' + (32 + t % 8) + '%,' + (30 + t % 8) + '%)';
-      g.fillRect(x * 128 + (y % 2 ? 40 : 0) - 40, y * 32 + 1, 126, 30);
-      g.fillRect(x * 128 + (y % 2 ? 40 : 0) + 88, y * 32 + 1, 126, 30);
+    var S = 1024, ROWS = 14, c = document.createElement('canvas'); c.width = c.height = S;
+    var g = c.getContext('2d'), seed = 7, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (var y = 0; y < ROWS; y++) {
+      var h = S / ROWS, x = -rnd() * 400;
+      while (x < S) {
+        var len = 300 + rnd() * 320, light = 29 + rnd() * 5;
+        g.fillStyle = 'hsl(' + (24 + rnd() * 7) + ',' + (30 + rnd() * 10) + '%,' + light + '%)';
+        g.fillRect(x, y * h, len, h);
+        g.strokeStyle = 'rgba(52,30,14,.16)'; g.lineWidth = 1.2;
+        for (var i = 0; i < 9; i++) { var yy = y * h + rnd() * h; g.beginPath(); g.moveTo(x, yy); g.bezierCurveTo(x + len * .3, yy + rnd() * 8 - 4, x + len * .7, yy + rnd() * 8 - 4, x + len, yy); g.stroke(); }
+        g.fillStyle = 'rgba(30,16,8,.45)'; g.fillRect(x + len - 2, y * h, 2, h);
+        x += len;
+      }
+      g.fillStyle = 'rgba(30,16,8,.35)'; g.fillRect(0, y * h, S, 1.5);
     }
-    g.globalAlpha = .12; g.strokeStyle = '#3b2412';
-    for (var i = 0; i < 30; i++) { var yy = (i * 53) % 256; g.beginPath(); g.moveTo(0, yy); g.bezierCurveTo(80, yy + 3, 170, yy - 4, 256, yy + 1); g.stroke(); }
-    var tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 4;
+    var tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8; tex.encoding = THREE.sRGBEncoding;
     return tex;
+  }
+
+  // a small studio for materials to reflect: cool sky, warm side panels
+  function studio(renderer) {
+    var room = new THREE.Scene(), pm = new THREE.PMREMGenerator(renderer);
+    room.add(new THREE.Mesh(new THREE.BoxGeometry(100, 100, 100), new THREE.MeshBasicMaterial({ color: 0x2a3050, side: THREE.BackSide })));
+    [[0, 48, 0, 70, 2, 70, 0xdfe6f5], [-48, 8, 0, 2, 30, 50, 0xffd9ae], [48, 12, -10, 2, 24, 40, 0x9db4e8]].forEach(function (p) {
+      var m = new THREE.Mesh(new THREE.BoxGeometry(p[3], p[4], p[5]), new THREE.MeshBasicMaterial({ color: p[6] })); m.position.set(p[0], p[1], p[2]); room.add(m);
+    });
+    var target = pm.fromScene(room, 0.04); pm.dispose();
+    return target.texture;
   }
 
   function create(container, model, opts) {
@@ -51,6 +67,7 @@
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.86;
     var canvas = renderer.domElement;
     canvas.className = 'unit3d'; canvas.setAttribute('aria-hidden', 'true');
     container.insertBefore(canvas, container.firstChild);
@@ -66,22 +83,26 @@
     });
     var cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2, radius = Math.hypot(maxX - minX, maxZ - minZ) / 2;
 
-    // ---- lights: a soft sky, one warm key light that casts shadows from the walls onto the floor
-    scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x3a3550, 0.55));
-    var sun = new THREE.DirectionalLight(0xffecd2, 0.8);
-    sun.position.set(cx - radius * .7, radius * 1.6, cz + radius * .5);
+    // ---- lights: a soft sky, a warm low sun that throws long shadows, a cool fill from the other side
+    scene.environment = studio(renderer);
+    scene.add(new THREE.HemisphereLight(0xcfdcff, 0x4a3a2c, 0.28));
+    var sun = new THREE.DirectionalLight(0xffe2bd, 1.35);
+    sun.position.set(cx - radius * .8, radius * 1.25, cz + radius * .55);
     sun.target.position.set(cx, 0, cz);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006;
+    var big = renderer.capabilities.maxTextureSize >= 4096 && Math.min(screen.width, screen.height) > 700;
+    sun.castShadow = true; sun.shadow.mapSize.set(big ? 4096 : 2048, big ? 4096 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.12; sun.shadow.radius = 3;
     var sc = sun.shadow.camera; sc.left = -radius * 1.1; sc.right = radius * 1.1; sc.top = radius * 1.1; sc.bottom = -radius * 1.1; sc.near = 1; sc.far = radius * 5;
     scene.add(sun, sun.target);
+    var fill = new THREE.DirectionalLight(0x9db6ff, 0.35); fill.position.set(cx + radius, radius * .7, cz - radius); fill.target.position.set(cx, 0, cz); scene.add(fill, fill.target);
 
+    var api_staged = null;
     // ---- geometry
     var wood = woodTexture();
-    var floorMat = new THREE.MeshStandardMaterial({ map: wood, roughness: .78, metalness: 0 });
-    var slabMat = new THREE.MeshStandardMaterial({ color: 0xaab4cc, roughness: .9 });
-    var wallMat = new THREE.MeshStandardMaterial({ color: 0xc4c9d8, roughness: .92 });
-    var capMat = new THREE.MeshStandardMaterial({ color: 0xeef0f7, roughness: .8 });
-    var edgeMat = new THREE.LineBasicMaterial({ color: 0x8f98b0, transparent: true, opacity: .45 });
+    var tint = function (hex, rough) { var m = new THREE.MeshStandardMaterial({ roughness: rough, metalness: 0 }); m.color.setHex(hex).convertSRGBToLinear(); return m; };
+    var floorMat = new THREE.MeshStandardMaterial({ map: wood, roughness: .42, metalness: 0 });
+    var slabMat = tint(0x8793ad, .7);
+    var wallMat = tint(0xbcae9b, .94);
+    var capMat = tint(0x98a3bc, .55);
     var wallMats = [wallMat, wallMat, capMat, wallMat, wallMat, wallMat];   // box faces: +x -x +y -y +z -z
 
     var floorGroup = new THREE.Group(), wallsGroup = new THREE.Group(), roofGroup = new THREE.Group();
@@ -90,19 +111,31 @@
       var x = X(r[0]), z = Z(r[1]), w = r[2], d = r[3] * ratio;
       var g = new THREE.PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); g.translate(x + w / 2, 0.01, z + d / 2);
       var p = g.attributes.position, uv = g.attributes.uv;                    // planks run on world coordinates, so rects line up
-      for (var i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 22, p.getZ(i) / 22);
+      for (var i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 34, p.getZ(i) / 34);
       var m = new THREE.Mesh(g, floorMat); m.receiveShadow = true; floorGroup.add(m);
       var s = new THREE.Mesh(new THREE.BoxGeometry(w, 2.4, d), slabMat); s.position.set(x + w / 2, -1.2, z + d / 2); s.receiveShadow = true; floorGroup.add(s);
     });
+    var onFloor = function (px, pz) { return model.floor.some(function (f) { return px >= f[0] && px <= f[0] + f[2] && pz >= Z(f[1]) && pz <= Z(f[1] + f[3]); }); };
+    var nearWalls = [], SILL = 0.3;
+    var lower = function (k) { nearWalls.forEach(function (m) { m.scale.y = k; m.position.y = WALL_H * k / 2; }); };
     model.walls.forEach(function (r) {
       var x = X(r[0]), z = Z(r[1]), w = r[2], d = r[3] * ratio;
       var m = new THREE.Mesh(new THREE.BoxGeometry(w, WALL_H, d), wallMats);
       m.position.set(x + w / 2, WALL_H / 2, z + d / 2); m.castShadow = true; m.receiveShadow = true; wallsGroup.add(m);
-      var edges = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), edgeMat); edges.position.copy(m.position); wallsGroup.add(edges);
+      // outer walls on the viewer's side drop to a low sill once the plan is open, so nothing hides behind them
+      var flat = w >= d, mx = x + w / 2, mz = z + d / 2;
+      var behind = flat ? onFloor(mx, z - 2) : onFloor(x - 2, mz), ahead = flat ? onFloor(mx, z + d + 2) : onFloor(x + w + 2, mz);
+      if (behind && !ahead) nearWalls.push(m);
     });
+    // staging: furniture sits on the floor layer, glass and light lines move with the walls
+    if (window.Furnish) {
+      var pc = function (r) { return [X(r[0]), Z(r[1]), r[2], r[3] * ratio]; };
+      var staged = api_staged = Furnish(THREE, { rooms: opts.rooms, walls: model.walls.map(pc), floor: model.floor.map(pc), X: X, Z: Z, wallH: WALL_H });
+      floorGroup.add(staged.furniture); wallsGroup.add(staged.shell);
+      staged.lights.forEach(function (p) { var l = new THREE.PointLight(0xffc98a, 0.42, 34, 2); l.position.set(p[0], WALL_H * .85, p[1]); floorGroup.add(l); });
+    }
     // roof: a slab over the footprint (floor and wall rectangles, grown a little for an overhang), with a darker fascia edge
-    var roofMat = new THREE.MeshStandardMaterial({ color: 0x5d5a66, roughness: .85, transparent: true });
-    var roofEdge = new THREE.LineBasicMaterial({ color: 0x2c2a33, transparent: true, opacity: .6 });
+    var roofMat = new THREE.MeshStandardMaterial({ color: 0x1c1b24, roughness: .9, transparent: true });
     var OVER = 1.6, ROOF_T = 2.4;
     model.floor.concat(model.walls).forEach(function (r) {
       var x = X(r[0]) - OVER, z = Z(r[1]) - OVER, w = r[2] + OVER * 2, d = r[3] * ratio + OVER * 2;
@@ -126,14 +159,16 @@
     function applyStage() {
       var h = lerp(FULL_H, WALL_H, stage.cut);
       wallsGroup.scale.y = h / WALL_H;
+      lower(lerp(1, SILL, stage.cut));
       floorGroup.position.y = -stage.sep * DROP * (1 - stage.cut);
       roofGroup.position.y = h + stage.roof * LIFT + stage.cut * 60;
       roofMat.opacity = 1 - stage.cut; roofGroup.visible = stage.cut < 0.999;
       var tr = stage.cut > 0.001; if (roofMat.transparent !== tr) { roofMat.transparent = tr; roofMat.needsUpdate = true; }   // opaque while whole, so it doesn't show its seams
-      roofEdge.opacity = roofMat.opacity * .6;
       dirty = true; if (!raf) raf = requestAnimationFrame(frame);
     }
     function setStage(o) { Object.assign(stage, o); applyStage(); }
+
+    lower(SILL);
 
     // ---- camera rig
     var rig = { yaw: 0, pitch: 1.2, dist: 100, tx: cx, ty: 0, tz: cz };
@@ -282,7 +317,7 @@
       resize: resize, project: project, wake: wake,
       setInset: function (right, bottom) { inset.right = right || 0; inset.bottom = bottom || 0; wake(); },
       onFrame: function (fn) { onFrame = fn; },
-      stats: function () { return { walls: model.walls.length, floor: model.floor.length, radius: radius }; },
+      stats: function () { return { skipped: api_staged ? api_staged.skipped : [], walls: model.walls.length, floor: model.floor.length, radius: radius }; },
       dispose: function () { cancelAnimationFrame(raf); renderer.dispose(); canvas.remove(); },
     };
     var interactive = false;

@@ -9,17 +9,23 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(`${out}/template`, { recursive: true });
 cpSync('web', out, { recursive: true });
 cpSync('editor', `${out}/editor`, { recursive: true, filter: (s) => !s.endsWith('.md') });
-for (const f of ['index.html', 'template.js', 'template.css', 'unit3d.js', 'vendor']) {
+for (const f of ['index.html', 'template.js', 'template.css', 'unit3d.js', 'furnish.js', 'vendor']) {
   cpSync(`template/${f}`, `${out}/template/${f}`, { recursive: true });
 }
 
 if (demo) {
-  mkdirSync(`${out}/demo`, { recursive: true });
+  mkdirSync(`${out}/demo/site`, { recursive: true });
+  // the approved site designs; profile.json is a real person's sample and is never published
+  cpSync('sites', `${out}/sites`, { recursive: true, filter: (s) => !s.endsWith('profile.json') });
+  cpSync('demo/site.html', `${out}/demo/site/index.html`);
   cpSync('demo/api.js', `${out}/lib/api.js`);          // no sign-in, no database
   cpSync('demo/demo.js', `${out}/demo/demo.js`);
+  cpSync('demo/guide.js', `${out}/demo/guide.js`);    // the walkthrough
   cpSync('demo/view.html', `${out}/demo/index.html`);
-  for (const f of ['index.html', 'editor/index.html', 'demo/index.html']) {
-    const html = readFileSync(`${out}/${f}`, 'utf8').replace('</body>', '<script src="/demo/demo.js"></script>\n</body>');
+  for (const f of ['index.html', 'editor/index.html', 'demo/index.html', 'demo/site/index.html']) {
+    // the walkthrough runs in the app and carries on into the tour editor
+    const guide = f === 'index.html' || f === 'editor/index.html' ? '<script src="/demo/guide.js"></script>\n' : '';
+    const html = readFileSync(`${out}/${f}`, 'utf8').replace('</body>', `<script src="/demo/demo.js"></script>\n${guide}</body>`);
     writeFileSync(`${out}/${f}`, html);
   }
 }

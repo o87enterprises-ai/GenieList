@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>GenieList demo page</title>
+<style>html,body{margin:0;height:100%;background:#050308;color:#fff;font:16px system-ui,sans-serif}iframe{border:0;width:100%;height:100%;display:block}p{padding:24px}a{color:#c9b6ff}</style>
+</head>
+<body>
+<script src="/lib/api.js"></script>
+<script src="/lib/local.js"></script>
+<script>
+  // A demo "published" site: build its data from what is in this browser and play it in the real design.
+  (function () {
+    var slug = location.pathname.split('/').filter(Boolean).pop(), urls = {};
+    var read = function (key, or) { try { return JSON.parse(localStorage.getItem(key)) || or; } catch (e) { return or; } };
+    var sites = read('gl_demo_sites', []), site = sites.filter(function (s) { return s.slug === slug; })[0], me = read('gl_demo_agent', {});
+    var blob = function (data) { return URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })); };
+    var local = function (value) {
+      return Promise.all(GLLocal.refs(value).map(function (ref) {
+        return urls[ref] || GLLocal.photo(ref).then(function (ph) { if (ph) urls[ref] = URL.createObjectURL(ph.blob); });
+      })).then(function () { return GLLocal.map(value, function (s) { return urls[s] || s; }); });
+    };
+    var agent = function () { return { name: me.name, title: 'REALTOR®', brokerage: me.brokerage, phone: me.phone }; };
+
+    // one home: the tour's own rooms and plan, plus the few facts typed for the page
+    function listing(s, tours) {
+      var t = tours.filter(function (r) { return r.slug === s.home.tour && r.status === 'published'; })[0];
+      if (!t) return null;
+      var h = s.home, L = JSON.parse(JSON.stringify(t.listing));
+      L.agent = agent();
+      L.property = { address: h.address, city: h.city, state: h.state, zip: h.zip, price: Number(h.price), beds: h.beds, baths: h.baths, sqft: Number(h.sqft), type: 'For sale', blurb: h.blurb, features: [] };
+      L.building = { image: h.frontRef };
+      L.tourUrl = location.origin + '/t/' + t.slug;
+      return local(L);
+    }
+
+    function profile(tours) {
+      var towns = String(me.towns || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      var homes = sites.filter(function (s) { return s.look === 'showcase'; });
+      return Promise.all(homes.map(function (s) {
+        var made = listing(s, tours);
+        return made && made.then(function (L) { return { data: blob(L), page: location.origin + '/s/' + s.slug }; });
+      })).then(function (cards) {
+        var a = agent();
+        a.portrait = me.portraitRef;
+        return local({
+          agent: a,
+          headline: [String(me.name).split(/\s+/)[0], me.line],
+          intro: 'A real estate agent with ' + me.brokerage + (towns[0] ? ' serving ' + towns[0] + ' and the surrounding communities.' : '.'),
+          about: me.about || '',
+          areas: towns,
+          services: [
+            { name: 'Buying', text: 'Your first home or your next one, with straightforward guidance.' },
+            { name: 'Selling', text: 'Selling and moving on, with communication that keeps you informed.' },
+            { name: 'Exploring', text: "Not sure yet? Talk through the market and what's possible." },
+            { name: '3D tours', text: 'Walk the floor plan and every room before you visit.' }
+          ],
+          listings: cards.filter(Boolean)
+        });
+      });
+    }
+
+    function fail(message) {
+      var p = document.createElement('p'), a = document.createElement('a');
+      p.textContent = message + ' '; a.href = '/'; a.textContent = 'Make your own'; p.appendChild(a);
+      document.body.prepend(p);
+    }
+
+    window.GLTakeLead = function (lead) { GL.takeLead(lead, site.title); };
+    if (!site) return fail('This demo page only opens on the device that made it.');
+    GL.rest('tours?select=listing,status,slug').then(function (tours) {
+      var made = site.look === 'showcase' ? listing(site, tours) : profile(tours);
+      if (!made) return fail('The tour behind this page is no longer on this device.');
+      return made.then(function (data) {
+        var f = document.createElement('iframe');
+        f.title = site.title; f.src = '/sites/' + site.look + '/?data=' + encodeURIComponent(blob(data));
+        document.title = site.title;
+        document.body.prepend(f);
+        GL.visit('site', site.title);
+      });
+    }).catch(function (e) { fail(e.message); });
+  })();
+</script>
+</body>
+</html>

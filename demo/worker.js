@@ -1,5 +1,7 @@
-// The demo's Worker: static pages, the on-device tour viewer at /t/<slug>, and a write-only feedback box.
+// The demo's Worker: static pages, the on-device tour and site viewers at /t/<slug> and /s/<slug>, and a write-only feedback box.
 // Nothing here reads feedback back; the owner does that with `npm run feedback`.
+import { performance } from './check.js';
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -17,6 +19,8 @@ export default {
       }));
       return new Response(null, { status: 204 });
     }
+    if (url.pathname === '/api/check' || url.pathname === '/api/speed') return performance(request, env, url);
+    if (url.pathname.startsWith('/s/')) return env.ASSETS.fetch(new URL('/demo/site/', url));
     if (url.pathname.startsWith('/t/')) return env.ASSETS.fetch(new URL('/demo/', url));
     return env.ASSETS.fetch(request);
   },

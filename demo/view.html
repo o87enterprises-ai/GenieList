@@ -5,17 +5,56 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>GenieList demo tour</title>
-<style>html,body{margin:0;height:100%;background:#15102b;color:#fff;font:16px system-ui,sans-serif}iframe{border:0;width:100%;height:100%;display:block}p{padding:24px}a{color:#f0b23e}</style>
+<style>html,body{margin:0;height:100%;background:#050308;color:#fff;font:16px system-ui,sans-serif}iframe{border:0;width:100%;height:100%;display:block}p{padding:24px}a{color:#c9b6ff}
+.ask{position:fixed;right:118px;top:8px;z-index:9998;border:0;border-radius:99px;padding:7px 16px;font:600 13px system-ui,sans-serif;background:#fff;color:#1b0c40;box-shadow:0 4px 16px rgba(0,0,0,.4);cursor:pointer}
+@media(max-width:700px){.ask{padding:6px 12px;font-size:12px;right:112px}}
+dialog{border:0;border-radius:22px;padding:24px;width:min(400px,92vw);background:#110c1d;color:#fff}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+dialog h2{margin:0 0 14px;font:italic 400 28px Georgia,serif}
+dialog label{display:block;margin-bottom:14px;font-size:13px;color:#aaa4bb}
+dialog input{display:block;box-sizing:border-box;width:100%;border:0;border-bottom:1px solid #ffffff40;background:none;color:#fff;font-size:17px;padding:8px 0}
+dialog div{display:flex;gap:10px;align-items:center;justify-content:flex-end}
+dialog button{border:0;border-radius:99px;padding:11px 20px;font:600 14px system-ui,sans-serif;background:#fff;color:#1b0c40;cursor:pointer}
+dialog button[type=button]{background:none;color:#aaa4bb}
+dialog span{margin-right:auto;font-size:13px}</style>
 </head>
 <body class="fb-top">
+<button class="ask" type="button" hidden>Ask about this home</button>
+<dialog>
+  <form novalidate>
+    <h2>Ask about this home</h2>
+    <label>Name<input name="name" autocomplete="name" maxlength="120"></label>
+    <label>Phone or email<input name="reach" maxlength="200"></label>
+    <label>Message<input name="note" maxlength="2000"></label>
+    <div><span role="status"></span><button type="button">Close</button><button type="submit">Send</button></div>
+  </form>
+</dialog>
 <script src="/lib/api.js"></script>
 <script src="/lib/local.js"></script>
 <script>
   // A demo "published" tour: read it from this browser and play it in the real template.
   var slug = location.pathname.split('/').filter(Boolean).pop(), urls = {};
-  GL.rest('tours?select=listing,status,slug').then(function (rows) {
+  var nameOf = function (t) { return t.listing.property.auto ? t.title || 'A tour' : t.listing.property.address; };
+  function contact(t) {
+    var ask = document.querySelector('.ask'), box = document.querySelector('dialog'), form = box.querySelector('form'), note = box.querySelector('[role=status]');
+    var home = nameOf(t);
+    ask.hidden = false;
+    ask.onclick = function () { note.textContent = ''; box.showModal(); };
+    box.querySelector('button[type=button]').onclick = function () { box.close(); };
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      var lead = { name: form.elements.name.value.trim(), reach: form.elements.reach.value.trim(), message: form.elements.note.value.trim() };
+      if (!lead.name || !lead.reach) { note.textContent = 'Add your name and a phone or email.'; return; }
+      GL.takeLead(lead, home);
+      form.reset(); note.textContent = 'Sent. Thank you!';
+    };
+  }
+  GL.rest('tours?select=listing,status,slug,title').then(function (rows) {
     var t = rows.filter(function (r) { return r.slug === slug && r.status === 'published'; })[0];
     if (!t) throw new Error('This demo tour only opens on the device that made it.');
+    contact(t);
+    var me = null; try { me = JSON.parse(localStorage.getItem('gl_demo_agent')); } catch (e) { /* none yet */ }
+    if (me && !t.listing.agent) t.listing.agent = { name: me.name, title: 'REALTOR®', brokerage: me.brokerage, phone: me.phone };
     return Promise.all(GLLocal.refs(t.listing).map(function (ref) {
       return GLLocal.photo(ref).then(function (ph) { if (ph) urls[ref] = URL.createObjectURL(ph.blob); });
     })).then(function () {
@@ -23,6 +62,7 @@
       var f = document.createElement('iframe');
       f.title = 'Tour'; f.src = '/template/?data=' + encodeURIComponent(URL.createObjectURL(data));
       document.body.prepend(f);
+      GL.visit('tour', nameOf(t));
     });
   }).catch(function (e) {
     var p = document.createElement('p'), a = document.createElement('a');

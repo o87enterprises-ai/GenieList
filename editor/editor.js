@@ -236,7 +236,7 @@
   function renderBuilding(m) {
     var B = S.listing.building, z = Z(), rect = z.rect;
     m.appendChild(h('h2', { text: 'Building' }));
-    m.appendChild(h('p', { class: 'lede', text: 'Drag the gold box so it sits on this unit\'s entrance. Visitors will hover and tap this box to step inside. Drag the corners to resize.' }));
+    m.appendChild(h('p', { class: 'lede', text: 'Drag the purple box so it sits on this unit\'s entrance. Visitors will hover and tap this box to step inside. Drag the corners to resize.' }));
     var t = todos('building'); if (t) m.appendChild(t);
     var cv = cropView(B.image, B.crop, 'bld');
     var box = h('div', { class: 'zone-box', role: 'group', 'aria-label': 'Unit zone' },
@@ -283,7 +283,7 @@
   function renderPlan(m) {
     var u = U(), plan = u.plan;
     m.appendChild(h('h2', { text: 'Floor plan' }));
-    m.appendChild(h('p', { class: 'lede', text: TOUR ? 'Drag each gold dot onto its room. Rename or add rooms as needed.' : 'Each gold dot is where a visitor taps to enter that room. Drag a dot to move it. Names and sizes were read from the plan; fix any that are wrong.' }));
+    m.appendChild(h('p', { class: 'lede', text: TOUR ? 'Drag each purple dot onto its room. Rename or add rooms as needed.' : 'Each purple dot is where a visitor taps to enter that room. Drag a dot to move it. Names and sizes were read from the plan; fix any that are wrong.' }));
     var t = todos('plan'); if (t) m.appendChild(t);
     var cv = cropView(plan.image, plan.crop, 'plan');
     (plan.mask || []).forEach(function (k) { cv.inner.appendChild(h('div', { class: 'mask', style: 'left:' + k.x + '%;top:' + k.y + '%;width:' + k.w + '%;height:' + k.h + '%' })); });

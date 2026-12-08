@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GenieList</title>
 <script src="lib/theme.js"></script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23050308' stroke='%23c9b6ff' stroke-width='2.5'/%3E%3Cellipse cx='16' cy='17' rx='15' ry='4' fill='none' stroke='%23fff' stroke-width='1.2' transform='rotate(-12 16 17)'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -31,7 +34,11 @@
     </section>
 
     <section id="vHome" class="page" hidden>
-      <p class="bubble" id="hello">Hi! Tap one.</p>
+      <div class="hero">
+        <span class="word" aria-hidden="true">GenieList</span>
+        <div class="orb" aria-hidden="true"></div>
+        <p class="bubble" id="hello">Hi! Tap one.</p>
+      </div>
       <div id="tiles" class="tiles" role="group" aria-label="Start"></div>
       <form id="askForm" class="ask">
         <input name="q" placeholder="Or type here" aria-label="Message" autocomplete="off">
@@ -66,6 +73,122 @@
       </form>
     </section>
 
+    <section id="vSite" class="page" hidden>
+      <div class="row"><h1>My sites</h1><button class="btn" type="button" id="newSite">New site</button></div>
+      <ul id="sites" class="tours"></ul>
+    </section>
+
+    <section id="vLook" class="page" hidden>
+      <h1>Pick a look</h1>
+      <div id="looks" class="looks"></div>
+      <button class="link" type="button" id="lookBack">‹ Back</button>
+    </section>
+
+    <section id="vSiteForm" class="page" hidden>
+      <h1 id="siteTitle">Site</h1>
+      <form id="siteForm" class="card" novalidate>
+        <div data-for="agent" class="fields">
+          <label>Your photo, on a plain background<input name="portrait" type="file" accept="image/*"></label>
+        </div>
+        <div data-for="home" class="fields">
+          <label>Which tour?<select name="tour" required></select></label>
+          <label>Front of the home, with some sky<input name="front" type="file" accept="image/*"></label>
+          <label>Street address<input name="address" required autocomplete="off"></label>
+          <div class="pair"><label>City<input name="city" required></label><label>State<input name="state" required maxlength="2"></label></div>
+          <div class="pair"><label>ZIP<input name="zip" inputmode="numeric"></label><label>Price<input name="price" type="number" min="1" required></label></div>
+          <div class="pair"><label>Beds<input name="beds" type="number" min="0" required></label><label>Baths<input name="baths" type="number" min="0" step="0.5" required></label></div>
+          <label>Square feet<input name="sqft" type="number" min="1" required></label>
+          <label>One or two sentences about the home<input name="blurb" required></label>
+        </div>
+        <label>Your name<input name="name" autocomplete="name" required></label>
+        <label>Brokerage<input name="brokerage" autocomplete="organization" required></label>
+        <label>Phone<input name="phone" type="tel" autocomplete="tel" required></label>
+        <div data-for="agent" class="fields">
+          <label>Your one line<input name="line" required maxlength="48" placeholder="real estate that feels clear."></label>
+          <label>Towns you serve, with commas<input name="towns" required></label>
+          <label>A few sentences about you (optional)<input name="about"></label>
+        </div>
+        <button class="btn" type="submit" id="siteGo">Publish</button>
+        <button class="link" type="button" id="siteBack">‹ Back</button>
+      </form>
+    </section>
+
+    <section id="vLeads" class="page" hidden>
+      <h1>Leads</h1>
+      <p id="noLeads" class="lede">No messages yet. Open one of your pages or tours and send yourself one.</p>
+      <ul id="leads" class="tours"></ul>
+    </section>
+
+    <section id="vCharts" class="page" hidden>
+      <h1>Charts</h1>
+      <p class="lede">The last 14 days. In the demo these are visits made on this device.</p>
+      <div id="stats" class="stats"></div>
+      <figure class="card chart">
+        <figcaption>Visits a day<span id="tip" role="status"></span></figcaption>
+        <div class="plot"><span id="top" class="top"></span><div id="bars"></div></div>
+        <div class="axis"><span id="from"></span><span id="to"></span></div>
+      </figure>
+      <p id="noVisits" class="lede">Nothing yet. Open one of your pages or tours and it shows up here.</p>
+      <table id="pagesTable" class="table"><thead><tr><th>Page or tour</th><th>Visits</th><th>Leads</th></tr></thead><tbody id="pages"></tbody></table>
+    </section>
+
+    <section id="vPerf" class="page" hidden>
+      <h1>Performance</h1>
+      <p class="lede">Your website beside the ones you compete with.</p>
+      <form id="perfForm" class="card" novalidate>
+        <label>Your website<input name="mine" inputmode="url" autocomplete="url" maxlength="200" placeholder="yourname.com"></label>
+        <label>A competitor<input name="c1" inputmode="url" autocomplete="off" maxlength="200"></label>
+        <label>Another (optional)<input name="c2" inputmode="url" autocomplete="off" maxlength="200"></label>
+        <label>Another (optional)<input name="c3" inputmode="url" autocomplete="off" maxlength="200"></label>
+        <button class="btn" type="submit" id="perfGo">Check them</button>
+      </form>
+      <div id="perfOut"></div>
+    </section>
+
+    <section id="vAds" class="page" hidden>
+      <h1>Ads</h1>
+      <p id="adNone" class="lede">Ads use the details and photos from your pages. Open Site and make one first.</p>
+      <div id="adPick">
+        <div id="adAbout" class="chips" role="group" aria-label="About"></div>
+        <div id="adLook" class="chips" role="group" aria-label="Look"></div>
+      </div>
+      <div id="adOut" class="adgrid"></div>
+    </section>
+
+    <section id="vPost" class="page" hidden>
+      <h1>Post</h1>
+      <p class="lede">Your next two weeks. The times are common good ones for agents, not measured from your followers.</p>
+      <p id="postNone" class="lede">Posts use the details and photos from your pages. Open Site and make one first.</p>
+      <button class="link" type="button" id="postCal">Add reminders to my calendar</button>
+      <ul id="posts" class="posts"></ul>
+    </section>
+
+    <section id="vMail" class="page" hidden>
+      <h1>Mail</h1>
+      <p id="mailNone" class="lede">Postcards use the details and photos from your pages. Open Site and make one first.</p>
+      <div id="mailAll">
+        <h2>1. Who gets it</h2>
+        <form id="mailSearch" class="ask"><input name="q" placeholder="Street and town" aria-label="Find a place on the map" autocomplete="off"><button class="btn" type="submit">Go</button></form>
+        <div id="map"></div>
+        <div class="row2">
+          <label>Circle <select id="mailRadius"><option value="150">2 blocks</option><option value="300" selected>4 blocks</option><option value="600">8 blocks</option></select></label>
+          <button class="btn" type="button" id="mailFind" disabled>Find homes</button>
+          <label class="link">Or upload a list (CSV)<input id="mailFile" type="file" accept=".csv,text/csv" hidden></label>
+        </div>
+        <h2>2. The card</h2>
+        <div class="card">
+          <div class="pair"><label>About<select id="mailAbout"></select></label><label>Look<select id="mailLook"></select></label></div>
+          <label>Your note on the back (optional)<input id="mailNote" maxlength="160"></label>
+          <div class="cards2"><img id="mailFront" alt="Front of the postcard"><img id="mailBack" alt="Back of the postcard"></div>
+        </div>
+        <div id="mailMake">
+          <h2>3. Print <small id="mailCount"></small></h2>
+          <div class="row2"><button class="btn" type="button" id="mailPdf">Download postcards</button><button class="link" type="button" id="mailCsv">Download address list</button></div>
+          <ul id="mailList" class="tours scroll"></ul>
+        </div>
+      </div>
+    </section>
+
     <section id="vSettings" class="page" hidden>
       <h1>Settings</h1>
       <div class="card">
@@ -82,5 +205,15 @@
 <script src="lib/plan-model.js"></script>
 <script src="lib/local.js"></script>
 <script src="app.js"></script>
+<script src="sites.js"></script>
+<script src="leads.js"></script>
+<script src="charts.js"></script>
+<script src="perf.js"></script>
+<script src="art.js"></script>
+<script src="pdf.js"></script>
+<script src="studio.js"></script>
+<script src="ads.js"></script>
+<script src="post.js"></script>
+<script src="mail.js"></script>
 </body>
 </html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Director</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="director.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="#top" data-t="name"></a>
+  <nav><a href="#services">Services</a><a href="#work">Work</a><a href="#contact">Contact</a></nav>
+  <a class="pill" href="#contact">Let’s talk</a>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="glow"></div>
+    <h1><span class="back" data-t="line1"></span><span class="front" data-t="line2"></span></h1>
+    <div class="portrait"><canvas role="img"></canvas></div>
+    <div class="hero-foot">
+      <p data-t="intro"></p>
+      <p class="role"><b data-t="title"></b><span data-t="brokerage"></span></p>
+    </div>
+  </section>
+
+  <div class="marquee" aria-label="Areas served"><div class="run"></div></div>
+
+  <section class="about"><p class="say" data-t="about"></p></section>
+
+  <section class="services" id="services">
+    <header class="head"><h2>How I help</h2><span>Services</span></header>
+    <ol></ol>
+    <div class="peek"><img alt=""></div>
+  </section>
+
+  <section class="work" id="work">
+    <header class="head"><h2>On the market</h2><span>Selected work</span></header>
+    <div class="cards"></div>
+  </section>
+
+  <section class="contact" id="contact">
+    <h2>Let’s<br><em>talk.</em></h2>
+    <form novalidate>
+      <label>Name<input name="name" autocomplete="name" required></label>
+      <label>Phone or email<input name="reach" required></label>
+      <label>What are you planning?<input name="note"></label>
+      <button class="pill dark" type="submit">Send</button>
+      <p class="note" role="status"></p>
+    </form>
+    <div class="sign"><b data-t="name"></b><span data-t="signline"></span><a data-phone></a></div>
+    <small>Equal Housing Opportunity</small>
+  </section>
+</main>
+<script src="../cutout.js"></script>
+<script src="director.js"></script>
+<script src="../lead.js"></script>
+</body>
+</html>

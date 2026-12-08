@@ -1,0 +1,14 @@
+{
+  "agent": { "name": "Adrianna Wigzell", "title": "REALTOR®", "brokerage": "eXp Realty", "phone": "541-285-8217", "portrait": "https://addiebearrealty.pages.dev/assets/adrianna.png" },
+  "headline": ["Adrianna", "real estate that feels clear."],
+  "intro": "A real estate agent with eXp Realty serving Eugene and the surrounding communities in Lane County.",
+  "about": "My goal is to give you straightforward guidance, solid local knowledge, and the kind of communication that keeps you informed without the overwhelm.",
+  "areas": ["Eugene", "Springfield", "Coburg", "Cottage Grove", "Veneta", "Junction City", "Creswell"],
+  "services": [
+    { "name": "Buying", "text": "Your first home or your next one, with straightforward guidance." },
+    { "name": "Selling", "text": "Selling and moving on, with communication that keeps you informed." },
+    { "name": "Exploring", "text": "Not sure yet? Talk through the market and what's possible." },
+    { "name": "3D tours", "text": "Walk the floor plan and every room before you visit." }
+  ],
+  "listings": [ { "data": "../../template/listing.json", "page": "../showcase/index.html" } ]
+}

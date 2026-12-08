@@ -385,7 +385,7 @@
     });
     // 3D cutaway if the plan has a model and WebGL works; otherwise the flat plan above is used
     if (!u._3d && !u._3dFailed && u.plan.model && !FORCE_FLAT && window.Unit3D && Unit3D.supported()) {
-      try { u._3d = Unit3D.create(uLayer, u.plan.model); u._3d.onFrame(placeDots); } catch (e) { u._3d = null; u._3dFailed = true; }
+      try { u._3d = Unit3D.create(uLayer, u.plan.model, { rooms: u.rooms }); u._3d.onFrame(placeDots); } catch (e) { u._3d = null; u._3dFailed = true; }
     }
     var on3 = !!(u._3d && !FORCE_FLAT);
     $('pReplay').hidden = !on3 || !D.building;        // the breakdown starts from the building
@@ -790,7 +790,7 @@
     document.title += ' · Tour';
     $('brandName').textContent = A.name || ''; $('brandSub').textContent = [A.title, A.brokerage].filter(Boolean).join(' · ');
     $('hintText').textContent = coarse ? (V.hintTouch || 'Tap the home to explore') : (V.hint || 'Hover the home to explore');
-    $('foot').textContent = D.disclaimer || [A.name, A.brokerage].filter(Boolean).join(' · ');
+    $('foot').textContent = [D.disclaimer || [A.name, A.brokerage].filter(Boolean).join(' · '), window.Furnish ? 'Furniture in the 3D view is illustrative.' : ''].filter(Boolean).join(' ');
     var T = D.tour || {};
     if (webUrl(T.walkthroughUrl)) { var w = $('navWalk'); w.href = T.walkthroughUrl; w.hidden = false; }
     if (webUrl(T.embedUrl)) $('navEmbed').hidden = false;

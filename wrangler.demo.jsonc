@@ -4,7 +4,7 @@
   "name": "genielist-demo",
   "main": "demo/worker.js",
   "compatibility_date": "2026-06-01",
-  "assets": { "directory": "dist-demo", "binding": "ASSETS", "run_worker_first": ["/api/*", "/t/*"] },
+  "assets": { "directory": "dist-demo", "binding": "ASSETS", "run_worker_first": ["/api/*", "/t/*", "/s/*"] },
   "build": { "command": "node scripts/build.mjs demo" },
   "kv_namespaces": [{ "binding": "FEEDBACK", "id": "5dfa44f555a44887b6e45fa64177507f" }]
 }

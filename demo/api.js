@@ -33,8 +33,20 @@ window.GL = (function () {
   // nothing is uploaded: a "published" photo is the copy already on this device
   var publicUrl = function (path) { return done('local:' + path.split('/').pop().replace(/\.jpg$/, '')); };
 
+  var LEADS = 'gl_demo_leads';
+  var leads = function () { try { return JSON.parse(localStorage.getItem(LEADS)) || []; } catch (e) { return []; } };
+  var keepLeads = function (rows) { localStorage.setItem(LEADS, JSON.stringify(rows.slice(0, 500))); };
+  var cut = function (s, n) { return String(s || '').slice(0, n); };
+
+  var visits = function () { try { return JSON.parse(localStorage.getItem('gl_demo_visits')) || []; } catch (e) { return []; } };
+
   return {
-    fromLink: done, user: function () { return me; }, signIn: done, signUp: done, signOut: function () {},
+    visits: visits,
+    visit: function (kind, name) { try { localStorage.setItem('gl_demo_visits', JSON.stringify(visits().concat({ at: Date.now(), kind: kind, name: name }).slice(-5000))); } catch (e) { /* storage full: the page still opens */ } },
+    leads: leads,
+    takeLead: function (l, from) { keepLeads([{ id: crypto.randomUUID(), at: Date.now(), from: from, name: cut(l.name, 120), reach: cut(l.reach, 200), message: cut(l.message, 2000) }].concat(leads())); },
+    removeLead: function (id) { keepLeads(leads().filter(function (r) { return r.id !== id; })); },
+    demo: true, fromLink: done, user: function () { return me; }, signIn: done, signUp: done, signOut: function () {},
     rest: rest, rpc: rpc, upload: publicUrl, publicUrl: publicUrl,
   };
 })();
