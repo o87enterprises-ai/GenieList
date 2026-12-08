@@ -7,7 +7,7 @@
   if (/[?&]embed=1/.test(location.search)) document.documentElement.classList.add('embed-mode');
   var $ = function (id) { return document.getElementById(id); };
   var app = $('app');
-  var DATA_URL = new URLSearchParams(location.search).get('data') ||
+  var DATA_URL = window.TOUR_DATA || new URLSearchParams(location.search).get('data') ||
     (/^#[a-z0-9-]+$/.test(location.hash) ? location.hash.slice(1) + '.json' : 'listing.json');
   var D, UNITS = {}, ZONES = [], CLIPS = {};
   var state = { view: 'building', zone: null, unit: null, room: null, idx: 0, busy: false, hover: null };
@@ -117,6 +117,7 @@
 
   /* =============== small helpers =============== */
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  var webUrl = function (u) { return /^https?:\/\//i.test(u || ''); };   // listing links are typed by users: never run javascript: ones
   var money = function (n) { return '$' + Number(n).toLocaleString('en-US'); };
   var show = function (n) { n.classList.remove('hidden'); };
   var hide = function (n) { n.classList.add('hidden'); };
@@ -346,7 +347,7 @@
     var fe = $('pFeats'); fe.innerHTML = '';
     (P.built ? ['Built ' + P.built] : []).concat(P.features || []).forEach(function (f) { var li = document.createElement('li'); li.textContent = f; fe.appendChild(li); });
     $('pNote').textContent = 'Floor plan and photos are from the active listing. The 3D layout is built from the plan and is not a survey.';
-    var link = $('pLink'); if (P.url) { link.href = P.url; link.hidden = false; } else link.hidden = true;
+    var link = $('pLink'); if (webUrl(P.url)) { link.href = P.url; link.hidden = false; } else link.hidden = true;
 
     var list = $('pRooms'); list.innerHTML = ''; dotsEl.innerHTML = ''; dotRefs = [];
     var W = uImg.naturalWidth, H = uImg.naturalHeight;
@@ -769,8 +770,8 @@
     $('hintText').textContent = coarse ? (V.hintTouch || 'Tap the home to explore') : (V.hint || 'Hover the home to explore');
     $('foot').textContent = D.disclaimer || (A.name + ' · ' + A.brokerage);
     var T = D.tour || {};
-    if (T.walkthroughUrl) { var w = $('navWalk'); w.href = T.walkthroughUrl; w.hidden = false; }
-    if (T.embedUrl) $('navEmbed').hidden = false;
+    if (webUrl(T.walkthroughUrl)) { var w = $('navWalk'); w.href = T.walkthroughUrl; w.hidden = false; }
+    if (webUrl(T.embedUrl)) $('navEmbed').hidden = false;
 
     Object.keys(D.units).forEach(function (k) { UNITS[k] = D.units[k]; UNITS[k].id = k; });
     ZONES = D.building.zones.slice(); CLIPS = D.clips || {};

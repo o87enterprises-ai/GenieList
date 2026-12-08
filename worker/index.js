@@ -1,0 +1,30 @@
+// GenieList's own Worker. Static pages come from dist/; this handles the public tour link and the page config.
+// SUPABASE_URL and SUPABASE_ANON_KEY are public values (row level security protects the data).
+const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+const SLUG = /^\/(t|api\/t)\/([a-z0-9-]{1,120})\/?$/;
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === '/api/config') return json({ url: env.SUPABASE_URL || '', anonKey: env.SUPABASE_ANON_KEY || '' });
+
+    const m = SLUG.exec(url.pathname);
+    if (m && m[1] === 'api/t') {
+      const r = await fetch(env.SUPABASE_URL + '/rest/v1/rpc/public_tour', {
+        method: 'POST',
+        headers: { apikey: env.SUPABASE_ANON_KEY, authorization: 'Bearer ' + env.SUPABASE_ANON_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify({ p_slug: m[2] }),
+      });
+      if (!r.ok) return json({ error: 'unavailable' }, 502);
+      const listing = await r.json();
+      return listing ? json(listing) : json({ error: 'not_found' }, 404);
+    }
+    if (m) {
+      // the template's own files are relative, so give it a base and tell it where this tour's data is
+      const page = await env.ASSETS.fetch(new URL('/template/', url));
+      const html = (await page.text()).replace('<head>', `<head>\n<base href="/template/">\n<script>window.TOUR_DATA='/api/t/${m[2]}'</script>`);
+      return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
+    }
+    return env.ASSETS.fetch(request);
+  },
+};

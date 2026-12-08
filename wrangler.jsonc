@@ -1,0 +1,11 @@
+// Deliberately NOT named "genielist": a Worker by that name already serves the Optimo-skin version.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "genielist-app",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-06-01",
+  "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": ["/api/*", "/t/*"] },
+  "build": { "command": "node scripts/build.mjs" },
+  // The "genielist" Supabase project. Both values are safe to be public: row level security protects the data.
+  "vars": { "SUPABASE_URL": "https://ydzzvvnkcylzkjjirhka.supabase.co", "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlkenp2dm5rY3lsemtqamlyaGthIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2OTA4NDMsImV4cCI6MjExMjI2Njg0M30.VSbHb9hZ0-XstRxshxykO43mD9PGJdoL5CtjtO2jyz4" }
+}

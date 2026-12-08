@@ -12,17 +12,35 @@ photos + floor plan --> ingest/  --> listing.json + review list --> editor/  -->
 | `template/` | The tour viewer. Plain HTML/CSS/JS plus vendored three.js, no build. Everything comes from one `listing.json`. A 3D cutaway of the unit built from the real plan, with camera transitions between building, unit and room; optional per-step video clips; multi-unit; phone layouts; flat-plan fallback | working |
 | `ingest/` | Prototype that builds `listing.json` from a folder of photos that includes the floor plan: reads rooms/sizes/hotspots and the wall layout from the plan (OCR + image analysis), sorts photos into rooms (CLIP), finds borders/watermark/gallery arrows. Runs locally | prototype, scored on one listing |
 | `editor/` | Agent-facing editor: fix the unit zone, hotspots, room names/sizes and photo placement; preview at desktop/phone size; validate; export | working, no accounts yet |
-| `db/` | Accounts, tours, usage ledger and the free-use / trial / credit / subscription rules, as Postgres (Supabase) migrations with tests. See `docs/entitlements.md` | rules written and tested locally; not applied to any project yet |
+| `db/` | Accounts, tours, usage ledger and the free-use / trial / credit / subscription rules, as Postgres (Supabase) migrations with tests. See `docs/entitlements.md` | rules written and tested locally; applied to the `genielist` Supabase project |
 | `tests/` | Playwright smoke tests for the three tour modules above | working |
 | `samples/king-city/` | A real active listing's photos (JPEG, 6 MB) used by the demos and tests | see note below |
 
-## Try it
+## The app
+
+`web/` (sign in, my tours, new tour) + `editor/` + `template/`, served by its own Cloudflare Worker (`worker/`,
+`wrangler.jsonc`). Public tours are at `/t/<slug>`.
+
+Unpublished tours stay on the agent's device (IndexedDB, `web/lib/local.js`), with a backup file to keep or move them.
+Publish uploads only the photos the tour uses to a Supabase project of its own, which also holds sign-in, published
+tours and the usage rules.
+
+Run it locally with no accounts, using the in-memory stand-in for Supabase (two terminals):
+
+```
+node dev/mock-supabase.mjs
+wrangler dev --var SUPABASE_URL:http://127.0.0.1:8799 --var SUPABASE_ANON_KEY:local-test
+```
+
+The Supabase project is `genielist` (migrations applied, keys in `wrangler.jsonc`). To go live: `wrangler deploy`, then set
+the project's Authentication > URL Configuration > Site URL to the Worker address so confirmation emails link back.
+
+## Try the tour tools on the sample
 
 ```
 python3 -m http.server 8000        # from the repo root
 # tour:    http://localhost:8000/template/
 # editor:  http://localhost:8000/editor/        (edits the ingest output)
-# ingest:  see ingest/README.md (Python, local models, no API keys)
 ```
 
 ## Decisions so far
@@ -35,11 +53,12 @@ python3 -m http.server 8000        # from the repo root
 
 ## What's not built
 
-- Sign-in screens, taking payment, photo storage, and the public page per published tour. (The one-free-use, trial and credit rules exist in `db/` but are not connected to anything yet.)
-- A hosted vision model for captions and for the photo-to-room mix-ups (dining vs living, entry vs hall).
-- Ingest is tuned on one listing; generality is unproven. Reading the street number to place the unit zone is unreliable
-  (worked once on a lossless PNG, not on the JPEGs), so the zone is usually a flagged guess the agent drags into place.
+- Taking payment: the free first tour works through the database rules; paid plans and the account screen do not exist.
+- Take down, delete and password reset buttons.
+- Automatic room reading in the app (`ingest/` is still local only): agents place rooms and sort photos by hand.
+- A hosted vision model for captions and photo-to-room mix-ups.
 - Crop/mask editing, multi-unit editing, generating a rough layout when there is no plan.
+- Website builder, social planner, lead CRM and farming from the product plan.
 
 ## Sample data note
 

@@ -7,6 +7,7 @@
   var LISTING_URL = params.get('data') || '../ingest/out/listing.auto.json';
   var REPORT_URL = params.get('report') || '../ingest/out/report.json';
   var STORE_KEY = 'tour-editor:' + LISTING_URL;
+  var TOUR = params.get('tour');      // set = a saved tour from the app; unset = the local ingest output
   var UNUSED = '__unused__';
 
   var S = null; // state
@@ -38,7 +39,8 @@
   var uid = function () { return Object.keys(S.listing.units)[0]; };
   var U = function () { return S.listing.units[uid()]; };
   var Z = function () { return S.listing.building.zones[0]; };
-  var base = function (p) { return String(p).split('/').pop(); };
+  var photoNames = {}, refOf = {};   // photos on this device are shown through temporary blob: addresses
+  var base = function (p) { return photoNames[p] || String(p).split('/').pop(); };
 
   function getPath(o, p) { return p.split('.').reduce(function (a, k) { return a == null ? a : a[k === '$' ? uid() : k]; }, o); }
   function setPath(o, p, v) {
@@ -52,9 +54,22 @@
   function save() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
+      if (TOUR) { rec.dirty = true; saveDraft().catch(function (e) { toast('Not saved: ' + e.message); }); return; }
       try { localStorage.setItem(STORE_KEY, JSON.stringify({ listing: S.listing, unassigned: S.unassigned, resolved: Array.from(S.resolved), items: S.items })); } catch (e) { /* private mode: edits just won't survive a reload */ }
     }, 250);
     refreshChrome();
+  }
+  var draft = function () { return { listing: S.listing, unassigned: S.unassigned, resolved: Array.from(S.resolved), items: S.items }; };
+  var rec = null;                   // a saved tour's record on this device (see web/lib/local.js)
+  var toStored = function (v) { return GLLocal.map(v, function (s) { return refOf[s] || s; }); };
+  var tourRow = function (id, cols) { return GL.rest('tours?id=eq.' + encodeURIComponent(id) + '&select=' + cols); };
+  var saving = Promise.resolve();   // one write at a time, so an older copy never lands after a newer one
+  function saveDraft() {
+    clearTimeout(saveTimer);
+    return (saving = saving.catch(function () {}).then(function () {
+      rec.draft = toStored(draft()); rec.title = S.listing.property.address;
+      return GLLocal.put(rec);
+    }));
   }
   function toast(msg) {
     var t = $('#toast'); t.textContent = msg; t.classList.add('on');
@@ -116,9 +131,9 @@
     st.className = 'status ' + (n ? 'pending' : 'done');
     var nav = $('#steps'); nav.innerHTML = '';
     STEPS.forEach(function (s) {
-      var c = s[0] === 'review' ? 0 : openItems(s[0]).length;
+      var c = s[0] === 'review' ? 0 : openItems(s[0]).length + (s[0] === 'details' ? missing().length : 0);
       nav.appendChild(h('button', { class: 'step', type: 'button', 'aria-current': S.step === s[0] ? 'step' : false, onclick: function () { go(s[0]); } },
-        h('span', { text: s[1] }), c ? h('small', { text: String(c) }) : (s[0] !== 'review' ? h('small', { class: 'ok', text: '✓', 'aria-label': 'all checked' }) : null)));
+        h('span', { text: TOUR && s[0] === 'review' ? 'Publish' : s[1] }), c ? h('small', { text: String(c) }) : (s[0] !== 'review' ? h('small', { class: 'ok', text: '✓', 'aria-label': 'all checked' }) : null)));
     });
   }
   function go(step) { S.step = step; refreshChrome(); render(); $('#main').scrollTop = 0; }
@@ -390,29 +405,28 @@
     Object.keys(d.units).forEach(function (k) { d.units[k].rooms = d.units[k].rooms.filter(function (r) { return r.photos.length > 0; }); });
     return d;
   }
+  var missing = function () { return REQUIRED.filter(function (p) { var v = getPath(S.listing, p); return v === undefined || v === '' || v === null; }); };
   function checks() {
     var out = [], P = S.listing.property;
-    var miss = REQUIRED.filter(function (p) { var v = getPath(S.listing, p); return v === undefined || v === '' || v === null; });
+    var miss = missing();
     out.push(miss.length ? { c: 'bad', t: 'Missing details: ' + miss.map(function (p) { return p.split('.').pop(); }).join(', ') } : { c: 'ok', t: 'All required details are filled in.' });
     if (!U().name || U().name === 'Unit') out.push({ c: 'warn', t: 'The unit is still called "Unit". Give it a name on the Details step (for example "Condo #2").' });
     var empty = roomsOf().filter(function (r) { return !r.photos.length; });
-    out.push(empty.length ? { c: 'warn', t: 'No photos in: ' + empty.map(function (r) { return r.name; }).join(', ') + '. These rooms will be left out when you export.' } : { c: 'ok', t: 'Every room has at least one photo.' });
+    out.push(empty.length ? { c: 'warn', t: 'No photos in: ' + empty.map(function (r) { return r.name; }).join(', ') + '. These rooms will be left out of the tour.' } : { c: 'ok', t: 'Every room has at least one photo.' });
     var open = openItems();
-    out.push(open.length ? { c: 'warn', t: open.length + ' item' + (open.length === 1 ? '' : 's') + ' still marked "to check". You can still export.' } : { c: 'ok', t: 'Everything the software was unsure about has been checked.' });
+    out.push(open.length ? { c: 'warn', t: open.length + ' item' + (open.length === 1 ? '' : 's') + ' still marked "to check". You can still ' + (TOUR ? 'publish.' : 'export.') } : { c: 'ok', t: 'Everything the software was unsure about has been checked.' });
     if (!roomsOf().some(function (r) { return r.plan; })) out.push({ c: 'bad', t: 'No room has a spot on the floor plan, so visitors would have nothing to tap.' });
     return out;
   }
 
-  var blobUrl = null;
-  function dataUrl(check) {
-    if (blobUrl) URL.revokeObjectURL(blobUrl);
-    blobUrl = URL.createObjectURL(new Blob([JSON.stringify(exportListing())], { type: 'application/json' }));
-    return '../template/index.html?data=' + encodeURIComponent(blobUrl) + (check ? '&check=1' : '');
-  }
+  // Each caller gets its own copy and frees it itself: a check and a preview can run at the same time.
+  var dataBlob = function () { return URL.createObjectURL(new Blob([JSON.stringify(exportListing())], { type: 'application/json' })); };
+  var tourUrl = function (blob, check) { return '../template/index.html?data=' + encodeURIComponent(blob) + (check ? '&check=1' : ''); };
   // The real template validates the file; ask it, in a hidden frame, rather than keeping a second copy of the rules.
   function validateInTemplate() {
     return new Promise(function (resolve) {
-      var f = h('iframe', { style: 'position:fixed;left:-9999px;top:0;width:900px;height:600px;border:0', 'aria-hidden': 'true', src: dataUrl(true) });
+      var blob = dataBlob();
+      var f = h('iframe', { style: 'position:fixed;left:-9999px;top:0;width:900px;height:600px;border:0', 'aria-hidden': 'true', src: tourUrl(blob, true) });
       document.body.appendChild(f);
       var t0 = Date.now();
       (function poll() {
@@ -421,22 +435,25 @@
           if (w && w.__templateReady) res = { ok: true, errors: w.__templateReady.errors, warnings: w.__templateReady.warnings, missing: w.__templateReady.missing };
           else if (doc && doc.getElementById('issues') && !doc.getElementById('issues').hidden) res = { ok: false, errors: [].map.call(doc.querySelectorAll('#issues div'), function (d) { return d.textContent; }), warnings: [], missing: [] };
         } catch (e) { /* not loaded yet */ }
-        if (res) { f.remove(); resolve(res); } else if (Date.now() - t0 > 20000) { f.remove(); resolve({ ok: false, errors: ['The preview did not finish loading.'], warnings: [], missing: [] }); } else setTimeout(poll, 150);
+        if (res) { f.remove(); URL.revokeObjectURL(blob); resolve(res); } else if (Date.now() - t0 > 20000) { f.remove(); URL.revokeObjectURL(blob); resolve({ ok: false, errors: ['The preview did not finish loading.'], warnings: [], missing: [] }); } else setTimeout(poll, 150);
       })();
     });
   }
 
   function renderReview(m) {
-    m.appendChild(h('h2', { text: 'Review & export' }));
+    m.appendChild(h('h2', { text: TOUR ? 'Check and publish' : 'Review & export' }));
     m.appendChild(h('p', { class: 'lede', text: 'A last look before the tour goes out. Preview shows exactly what visitors will see.' }));
     var list = h('div', { class: 'checks', id: 'checks' });
     checks().forEach(function (c) { list.appendChild(h('div', { class: 'chk ' + c.c }, h('span', { class: 'ic', text: c.c === 'ok' ? '✓' : c.c === 'warn' ? '!' : '✗' }), h('span', { text: c.t }))); });
     var vbox = h('div', { class: 'chk warn', id: 'vcheck' }, h('span', { class: 'ic', text: '…' }), h('span', { text: 'Checking the tour file…' }));
     list.appendChild(vbox); m.appendChild(list);
     m.appendChild(h('p', {}, h('button', { class: 'btn ghost', type: 'button', onclick: openPreview }, 'Preview tour'), ' ',
-      h('button', { class: 'btn solid', type: 'button', onclick: doExport }, 'Download listing.json')));
-    m.appendChild(h('p', { class: 'hint', text: 'Your edits are saved in this browser as you go.' }));
-    m.appendChild(h('p', {}, h('button', { class: 'btn small ghost', type: 'button', onclick: function () {
+      h('button', { class: 'btn solid', type: 'button', onclick: TOUR ? publish : doExport }, TOUR ? 'Publish tour' : 'Download listing.json')));
+    m.appendChild(h('div', { id: 'published' }));
+    m.appendChild(h('p', { class: 'hint', text: TOUR ? 'Your edits are saved on this device only. Visitors see changes after you publish.' : 'Your edits are saved in this browser as you go.' }));
+    if (TOUR) m.appendChild(h('p', {}, h('button', { class: 'btn small ghost', type: 'button', onclick: saveBackup }, 'Save a backup'),
+      h('span', { class: 'hint', text: ' A file you can keep, or restore on another device from My tours.' })));
+    if (!TOUR) m.appendChild(h('p', {}, h('button', { class: 'btn small ghost', type: 'button', onclick: function () {
       try { localStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ }
       location.reload();
     } }, 'Discard my edits and start over')));
@@ -458,11 +475,83 @@
     toast('listing.json downloaded');
   }
 
-  /* ---------------- preview overlay ---------------- */
-  function openPreview() {
-    $('#pvFrame').src = dataUrl(); $('#preview').hidden = false; $('#pvClose').focus();
+  function saveBackup() {
+    saveDraft().then(function () { return GLLocal.backup(rec); }).then(function (blob) {
+      var a = h('a', { href: URL.createObjectURL(blob), download: (rec.title || 'tour').replace(/[^a-z0-9]+/gi, '-') + '.genielist.json' });
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('Backup downloaded');
+    }).catch(function (e) { toast(e.message); });
   }
-  function closePreview() { $('#preview').hidden = true; $('#pvFrame').src = 'about:blank'; }
+
+  /* ---------------- publish (saved tours) ---------------- */
+  // Uploads the photos this tour uses (and only those), remembering each so a retry carries on where it stopped.
+  function uploadUsed(listing, progress) {
+    var need = GLLocal.refs(listing), done = 0;
+    return need.reduce(function (p, ref) {
+      return p.then(function () {
+        if (rec.uploaded[ref]) return;
+        progress('Uploading photos… ' + (done + 1) + ' of ' + need.length);
+        var path = rec.owner + '/' + rec.id + '/' + ref.slice(6) + '.jpg';
+        return GLLocal.photo(ref).then(function (ph) {
+          if (!ph) throw new Error('A photo is missing from this device. Restore a backup or add the tour again.');
+          return GL.upload(path, ph.blob).catch(function (e) {
+            if (!/exist|duplicate/i.test(e.message)) throw e;   // it arrived on an earlier try
+            return GL.publicUrl(path);
+          });
+        }).then(function (url) { rec.uploaded[ref] = url; return GLLocal.put(rec); });
+      }).then(function () { done++; });
+    }, Promise.resolve()).then(function () { return GLLocal.map(listing, function (s) { return rec.uploaded[s] || s; }); });
+  }
+  // Ask before uploading anything; the database still has the last word in consume_publish.
+  function mayPublish() {
+    if (rec.published) return Promise.resolve(true);
+    return GL.rpc('entitlement_status').then(function (s) { return !!(s.free_use_available || s.credits > 0 || s.subscription); });
+  }
+  function sendTour(listing) {
+    var body = { title: listing.property.address, listing: listing };
+    if (rec.remoteId) return GL.rest('tours?id=eq.' + encodeURIComponent(rec.remoteId), { method: 'PATCH', body: body });
+    body.owner_id = rec.owner;
+    return GL.rest('tours?select=id', { method: 'POST', headers: { prefer: 'return=representation' }, body: body })
+      .then(function (rows) { rec.remoteId = rows[0].id; return GLLocal.put(rec); });
+  }
+  var REFUSED = { payment_required: 'You have used your free tour. Paid plans are not open yet.', free_use_listing_taken: 'This address already has a free tour on another account.' };
+  var publishing = false;
+  function publish() {
+    if (publishing) return;
+    publishing = true;
+    if (S.step !== 'review') go('review');
+    $('#published').textContent = 'Publishing…';
+    var say = function (text, bad) { var o = $('#published'); if (o) { o.textContent = ''; o.appendChild(h('div', { class: 'chk ' + (bad ? 'bad' : 'ok') }, h('span', { text: text }))); } };
+    validateInTemplate().then(function (r) {
+      if (r.errors.length || r.missing.length) return say('Fix the problems listed above first.', true);
+      var listing = toStored(exportListing());
+      return saveDraft().then(mayPublish).then(function (ok) {
+        if (!ok) return say(REFUSED.payment_required, true);
+        return uploadUsed(listing, say)
+          .then(sendTour)
+          .then(function () { return GL.rpc('consume_publish', { p_tour_id: rec.remoteId }); })
+          .then(function (res) {
+            if (!res.allowed) return say(REFUSED[res.reason] || 'This tour cannot be published yet.', true);
+            return tourRow(rec.remoteId, 'updated_at').then(function (rows) {
+              rec.published = true; rec.dirty = false; rec.syncedAt = rows[0] && rows[0].updated_at;
+              return GLLocal.put(rec);
+            }).then(function () {
+              var url = location.origin + '/t/' + res.slug;
+              say('Your tour is live.');
+              $('#published').appendChild(h('p', {}, h('a', { href: url, target: '_blank' }, url)));
+            });
+          });
+      });
+    }).catch(function (e) { say(e.message, true); }).finally(function () { publishing = false; });
+  }
+
+  /* ---------------- preview overlay ---------------- */
+  var previewBlob = null;
+  function openPreview() {
+    previewBlob = dataBlob();
+    $('#pvFrame').src = tourUrl(previewBlob); $('#preview').hidden = false; $('#pvClose').focus();
+  }
+  function closePreview() { $('#preview').hidden = true; $('#pvFrame').src = 'about:blank'; URL.revokeObjectURL(previewBlob); }
 
   /* ---------------- render ---------------- */
   function render() {
@@ -474,7 +563,13 @@
 
   function wire() {
     $('#btnPreview').addEventListener('click', openPreview);
-    $('#btnExport').addEventListener('click', doExport);
+    $('#btnExport').addEventListener('click', TOUR ? publish : doExport);
+    if (TOUR) {
+      $('#btnExport').textContent = 'Publish';
+      $('.bar-actions').prepend(h('a', { class: 'btn ghost', href: '/', onclick: function (e) {
+        e.preventDefault(); saveDraft().then(function () { location.href = '/'; }, function (err) { toast('Not saved: ' + err.message); });
+      } }, 'Home'));
+    }
     $('#pvClose').addEventListener('click', closePreview);
     $('#pkClose').addEventListener('click', function () { $('#picker').hidden = true; });
     [].forEach.call(document.querySelectorAll('.seg button'), function (b) {
@@ -486,13 +581,63 @@
     addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (!$('#preview').hidden) closePreview(); else if (!$('#picker').hidden) $('#picker').hidden = true; } });
   }
 
-  Promise.all([fetch(LISTING_URL).then(function (r) { if (!r.ok) throw new Error(LISTING_URL + ' → ' + r.status); return r.json(); }),
-    fetch(REPORT_URL).then(function (r) { return r.ok ? r.json() : { items: [], assign: {} }; }).catch(function () { return { items: [], assign: {} }; })])
-    .then(function (v) {
-      init(v[0], v[1]); wire();
+  var getJson = function (u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u + ' → ' + r.status); return r.json(); }); };
+  function loadLocal() {
+    return Promise.all([getJson(LISTING_URL), getJson(REPORT_URL).catch(function () { return { items: [], assign: {} }; })])
+      .then(function (v) { init(v[0], v[1]); });
+  }
+  var notice = '';
+  // The copy on this device wins, unless it has no changes of its own and the tour was published from somewhere else.
+  function findRecord() {
+    var me = GL.user();
+    if (!me) return Promise.reject(new Error('Please sign in first'));
+    var cols = 'id,title,status,listing,draft,updated_at';
+    var fromRow = function (row, id) {
+      return { id: id || row.id, owner: me.id, title: row.title, draft: row.draft && row.status === 'draft' ? row.draft : { listing: row.listing },
+        remoteId: row.id, published: row.status !== 'draft', dirty: false, syncedAt: row.updated_at, uploaded: {} };
+    };
+    return GLLocal.all(me.id).then(function (mine) {
+      var found = mine.filter(function (r) { return r.id === TOUR || r.remoteId === TOUR; })[0];
+      if (!found) return tourRow(TOUR, cols).then(function (rows) {
+        if (!rows.length) throw new Error('That tour is not on this device or in your account');
+        return GLLocal.put(fromRow(rows[0]));
+      });
+      if (!found.remoteId || !found.published) return found;
+      return tourRow(found.remoteId, cols).then(function (rows) {
+        var row = rows[0];
+        if (!row || row.updated_at === found.syncedAt) return found;
+        if (found.dirty) { notice = 'This tour was published from another device. Publishing here will replace that version.'; return found; }
+        return GLLocal.put(fromRow(row, found.id));
+      }, function () { return found; });   // server unreachable: keep working
+    });
+  }
+  function loadTour() {
+    return findRecord().then(function (r) {
+      rec = r;
+      var urls = {};
+      return Promise.all(GLLocal.refs(r.draft).map(function (ref) {
+        return GLLocal.photo(ref).then(function (ph) {
+          if (!ph) return;
+          var u = URL.createObjectURL(ph.blob);
+          urls[ref] = u; refOf[u] = ref; photoNames[u] = ph.name;
+        });
+      })).then(function () {
+        var d = GLLocal.map(r.draft, function (s) { return urls[s] || s; });
+        S = { listing: d.listing, unassigned: d.unassigned || [], items: d.items || [], resolved: new Set(d.resolved || []), step: 'details', selRoom: null, validation: null };
+      });
+    });
+  }
+
+  (TOUR ? loadTour() : loadLocal())
+    .then(function () {
+      wire();
       $('#boot').remove(); $('#app').hidden = false;
       render();
+      if (notice) toast(notice);
       window.__editor = { state: function () { return S; }, exportListing: exportListing, validate: validateInTemplate };
     })
-    .catch(function (err) { $('#boot').textContent = 'Could not load the listing: ' + err.message + '. Serve this folder over http (python3 -m http.server).'; });
+    .catch(function (err) {
+      $('#boot').textContent = 'Could not load the listing: ' + err.message + '. ';
+      if (TOUR) $('#boot').appendChild(h('a', { href: '/' }, 'Back to my tours'));
+    });
 })();

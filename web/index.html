@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GenieList</title>
+<script src="lib/theme.js"></script>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <button id="homeBtn" class="home" type="button" aria-label="Home" data-icon="home"></button>
+  <b>GenieList</b>
+  <button id="themeBtn" class="round" type="button" data-icon="monitor"></button>
+  <button id="meBtn" class="round" type="button" aria-label="Settings" hidden></button>
+</header>
+<div class="shell">
+  <nav id="menu" aria-label="Menu" hidden></nav>
+  <main>
+    <p id="msg" class="msg" role="status" hidden></p>
+
+    <section id="vAuth" class="page" hidden>
+      <p class="bubble">Hi! Sign in to start.</p>
+      <form id="authForm" class="card">
+        <h1 id="authTitle">Sign in</h1>
+        <label>Email<input name="email" type="email" autocomplete="email" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label>
+        <button class="btn" type="submit" id="authGo">Sign in</button>
+        <button class="link" type="button" id="authSwap">New here? Create an account</button>
+      </form>
+    </section>
+
+    <section id="vHome" class="page" hidden>
+      <p class="bubble" id="hello">Hi! Tap one.</p>
+      <div id="tiles" class="tiles" role="group" aria-label="Start"></div>
+      <form id="askForm" class="ask">
+        <input name="q" placeholder="Or type here" aria-label="Message" autocomplete="off">
+        <button class="btn" type="submit">Send</button>
+      </form>
+    </section>
+
+    <section id="vTours" class="page" hidden>
+      <div class="row"><h1>My tours</h1><button class="btn" type="button" id="newBtn">New tour</button></div>
+      <ul id="tours" class="tours"></ul>
+      <p class="lede">Unpublished tours are saved on this device only.</p>
+      <label class="link">Restore a backup<input id="restoreFile" type="file" accept=".json,application/json" hidden></label>
+    </section>
+
+    <section id="vNew" class="page" hidden>
+      <div class="dots" id="dots" aria-hidden="true"></div>
+      <form id="newForm" novalidate>
+        <fieldset class="step">
+          <h1 data-icon="pin">Where is the home?</h1>
+          <label>Street address<input name="address" autocomplete="street-address" required></label>
+          <label>City<input name="city" required></label>
+          <div class="pair">
+            <label>State (2 letters)<input name="state" required maxlength="2"></label>
+            <label>ZIP<input name="zip" required inputmode="numeric"></label>
+          </div>
+        </fieldset>
+        <fieldset class="step" hidden>
+          <h1 data-icon="users">Your name?</h1>
+          <p class="lede">Buyers see this on the tour.</p>
+          <label>Name<input name="agent" autocomplete="name" required></label>
+        </fieldset>
+        <fieldset class="step" hidden>
+          <h1 data-icon="plan">Add the floor plan</h1>
+          <p class="lede">One picture. A phone photo of the paper plan works if it is straight and bright.</p>
+          <label class="drop" data-icon="plan">Tap to choose<input name="plan" type="file" accept="image/*" required></label>
+        </fieldset>
+        <fieldset class="step" hidden>
+          <h1 data-icon="home">Add the front photo</h1>
+          <p class="lede">The home from the street.</p>
+          <label class="drop" data-icon="home">Tap to choose<input name="front" type="file" accept="image/*" required></label>
+        </fieldset>
+        <fieldset class="step" hidden>
+          <h1 data-icon="image">Add the room photos</h1>
+          <p class="lede">Pick them all at once.</p>
+          <label class="drop" data-icon="image">Tap to choose<input name="photos" type="file" accept="image/*" multiple required></label>
+        </fieldset>
+        <div class="actions">
+          <button class="link" type="button" id="backStep">‹ Back</button>
+          <button class="btn" type="submit" id="newGo">Next</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="vSettings" class="page" hidden>
+      <h1>Settings</h1>
+      <div class="card">
+        <label class="switch">Pro mode (show the side menu)<input type="checkbox" id="pro"></label>
+      </div>
+      <div class="card">
+        <span id="who"></span>
+        <button class="link" type="button" id="signOut">Sign out</button>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="lib/api.js"></script>
+<script src="lib/plan-model.js"></script>
+<script src="lib/local.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
