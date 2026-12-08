@@ -120,7 +120,8 @@
         var row = v[0][0], old = row && v[1].filter(function (r) { return r.remoteId === row.id; })[0];
         if (old && !confirm('Replace the copy of this tour that is already on this device?')) return say('');
         GLLocal.persist();
-        return GLLocal.put({ id: old ? old.id : crypto.randomUUID(), owner: owner, title: b.draft.listing.property.address, draft: b.draft,
+        var p = b.draft.listing.property;
+        return GLLocal.put({ id: old ? old.id : crypto.randomUUID(), owner: owner, title: p.auto ? 'Restored tour' : p.address, draft: b.draft,
           remoteId: row ? row.id : null, published: !!row && row.status !== 'draft', dirty: true, uploaded: old ? old.uploaded : {} })
           .then(function () { return home_tours(); }).then(function () { say('Backup restored.'); });
       });
@@ -145,23 +146,21 @@
     return planModel(grey, canvas.width, canvas.height);
   }
 
-  function starter(f, urls, model) {
-    var address = f.address.value.trim();
+  // Only the floor plan and photos are asked for. The database wants a unique "address" per tour, so one is made up
+  // and marked `auto`, which keeps it off the tour page.
+  function starter(urls, model) {
     var rooms = [['living', 'Living room', 35, 35], ['kitchen', 'Kitchen', 65, 35], ['bedroom', 'Primary bedroom', 35, 65], ['bath', 'Bathroom', 65, 65]]
       .map(function (r) { return { id: r[0], name: r[1], size: '', plan: { x: r[2], y: r[3] }, photos: [] }; });
     var plan = { image: urls.plan };
     if (model) plan.model = model;
     var listing = {
       schemaVersion: 2,
-      agent: { name: f.agent.value.trim() },
-      property: { address: address, city: f.city.value.trim(), state: f.state.value.trim().toUpperCase(), zip: f.zip.value.trim(), status: 'Active' },
-      building: { image: urls.front, alt: 'Front of ' + address, zones: [{ unit: 'home', label: 'Home', rect: { x: 35, y: 45, w: 30, h: 35 } }] },
+      property: { address: 'Tour ' + crypto.randomUUID().slice(0, 8), auto: true },
       units: { home: { name: 'Home', plan: plan, rooms: rooms } },
       clips: {}, tour: { type: 'rooms' },
       disclaimer: 'Room positions were placed on the floor plan by the listing agent. Photos are resized, not altered.',
     };
     var items = [
-      { id: 'zone-guess:', type: 'zone-guess', step: 'building', text: 'Drag the box onto the front door.' },
       { id: 'rooms-start', type: 'rooms-start', step: 'plan', text: 'Rename these starter rooms, add any that are missing, and drag each dot into place.' },
       { id: 'photos-start', type: 'photos-start', step: 'photos', text: 'Move each photo from "Not used" into its room.' },
     ];
@@ -170,7 +169,7 @@
 
   function createTour(f) {
     var go = $('newGo'); go.disabled = true;
-    var urls = { photos: [] }, model = null, files = [].slice.call(f.photos.files), done = 0, total = files.length + 2;
+    var urls = { photos: [] }, model = null, files = [].slice.call(f.photos.files), done = 0, total = files.length + 1;
     // saved on this device; nothing is uploaded until Publish
     var send = function (canvas, name) {
       return jpeg(canvas).then(function (b) { return GLLocal.putPhoto(b, name); })
@@ -179,18 +178,16 @@
     GLLocal.persist();
     say('Reading the floor plan…');
     toCanvas(f.plan.files[0], 1400).then(function (c) { model = modelFrom(c); return send(c, 'plan.jpg'); })
-      .then(function (u) { urls.plan = u; return toCanvas(f.front.files[0], 2400); })
-      .then(function (c) { return send(c, 'front.jpg'); })
       .then(function (u) {
-        urls.front = u;
+        urls.plan = u;
         return files.reduce(function (p, file, i) {   // one at a time: gentle on a phone's memory
           return p.then(function () { return toCanvas(file, 2400); }).then(function (c) { return send(c, 'photo-' + (i + 1) + '.jpg'); })
             .then(function (url) { urls.photos.push(url); });
         }, Promise.resolve());
       })
       .then(function () {
-        var d = starter(f, urls, model);
-        return GLLocal.put({ id: crypto.randomUUID(), owner: GL.user().id, title: d.listing.property.address, draft: d,
+        var title = 'Tour · ' + new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        return GLLocal.put({ id: crypto.randomUUID(), owner: GL.user().id, title: title, draft: starter(urls, model),
           remoteId: null, published: false, dirty: true, uploaded: {} });
       })
       .then(function (rec) { location.href = '/editor/?tour=' + rec.id; })
@@ -237,7 +234,6 @@
   };
   $('newBtn').onclick = function () {
     say(''); $('newGo').disabled = false; $('newForm').reset();
-    $('newForm').agent.value = localStorage.getItem('genielist.agent') || '';
     view('vNew'); step(0);
   };
   $('restoreFile').onchange = function () { if (this.files[0]) restoreBackup(this.files[0]); this.value = ''; };
@@ -247,7 +243,6 @@
     var bad = [].filter.call(steps[at].querySelectorAll('input'), function (i) { return !i.checkValidity(); })[0];
     if (bad) { bad.reportValidity(); return; }
     if (at < steps.length - 1) return step(at + 1);
-    localStorage.setItem('genielist.agent', e.target.agent.value.trim());
     createTour(e.target);
   };
 

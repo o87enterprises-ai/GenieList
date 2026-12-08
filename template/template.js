@@ -31,18 +31,15 @@
     var need = function (c, m) { if (!c) e.push(m); };
     if (!d || typeof d !== 'object') return { errors: ['listing.json is not an object'], warnings: w };
     need(d.schemaVersion === 2, 'schemaVersion must be 2');
-    need(d.agent && d.agent.name, 'agent.name is required');
+    // Listing details are all optional: a tour can be just a floor plan and photos.
     var p = d.property || {};
-    ['address', 'city', 'state', 'price', 'beds', 'baths', 'sqft'].forEach(function (k) {
-      need(p[k] !== undefined && p[k] !== '', 'property.' + k + ' is required');
-    });
     if (p.price !== undefined) need(typeof p.price === 'number' && p.price > 0, 'property.price must be a positive number');
 
     var b = d.building || {};
-    need(b.image, 'building.image is required');
+    if (d.building) need(b.image, 'building.image is required');       // no building: the tour opens on the floor plan
     if (b.crop) need(rectOk(b.crop), 'building.crop must have x, y, w, h from 0 to 100');
     if (d.viewer && d.viewer.photoCrop) need(rectOk(d.viewer.photoCrop), 'viewer.photoCrop must have x, y, w, h from 0 to 100');
-    need(Array.isArray(b.zones) && b.zones.length, 'building.zones[] needs at least one zone');
+    if (d.building) need(Array.isArray(b.zones) && b.zones.length, 'building.zones[] needs at least one zone');
     var units = d.units || {};
     need(Object.keys(units).length, 'units{} needs at least one unit');
     (b.zones || []).forEach(function (z, i) {
@@ -337,16 +334,21 @@
   function buildUnitUI(u, z) {
     var P = D.property;
     $('pEyebrow').textContent = [unitField(u, 'status'), P.type, P.mls && 'MLS #' + P.mls].filter(Boolean).join(' · ');
-    $('pTitle').textContent = (ZONES.length === 1 && P.address) ? P.address + (P.city ? ', ' + P.city + ', ' + P.state + ' ' + P.zip : '') : (u.name || z.label);
+    var address = !P.auto && P.address;
+    $('pTitle').textContent = (ZONES.length < 2 && address) ? address + (P.city ? ', ' + P.city + ', ' + P.state + ' ' + P.zip : '') : (u.name || z.label);
     var sp = $('pSpecs'); sp.innerHTML = '';
-    [[unitField(u, 'beds'), 'Bedrooms'], [unitField(u, 'baths'), 'Baths'], [Number(unitField(u, 'sqft')).toLocaleString(), 'Sq Ft']].forEach(function (s) {
-      var d = el('div'); d.appendChild(el('strong', '', s[0])); d.appendChild(el('span', '', s[1])); sp.appendChild(d);
+    [[unitField(u, 'beds'), 'Bedrooms'], [unitField(u, 'baths'), 'Baths'], [unitField(u, 'sqft'), 'Sq Ft']].forEach(function (s) {
+      if (s[0] === undefined || s[0] === '') return;
+      var d = el('div'); d.appendChild(el('strong', '', Number(s[0]).toLocaleString())); d.appendChild(el('span', '', s[1])); sp.appendChild(d);
     });
-    $('pPrice').textContent = money(unitField(u, 'price'));
+    var price = unitField(u, 'price');
+    $('pPrice').parentNode.style.display = price ? '' : 'none';
+    $('pPrice').textContent = price ? money(price) : '';
+    panel.querySelector('[data-action="back"]').hidden = !D.building;
     $('pCopy').textContent = (u.copy || P.blurb || '') + (P.hoa ? ' HOA ' + money(P.hoa) + '/mo.' : '');
     var fe = $('pFeats'); fe.innerHTML = '';
     (P.built ? ['Built ' + P.built] : []).concat(P.features || []).forEach(function (f) { var li = document.createElement('li'); li.textContent = f; fe.appendChild(li); });
-    $('pNote').textContent = 'Floor plan and photos are from the active listing. The 3D layout is built from the plan and is not a survey.';
+    $('pNote').textContent = (D.building ? 'Floor plan and photos are from the active listing. ' : '') + 'The 3D layout is built from the plan and is not a survey.';
     var link = $('pLink'); if (webUrl(P.url)) { link.href = P.url; link.hidden = false; } else link.hidden = true;
 
     var list = $('pRooms'); list.innerHTML = ''; dotsEl.innerHTML = ''; dotRefs = [];
@@ -354,7 +356,7 @@
     u.rooms.forEach(function (r) {
       var b = el('button'); b.type = 'button';
       b.appendChild(el('span', '', r.name));
-      b.appendChild(el('small', '', r.size || (r.plan ? '' : 'Outdoors') + ' · ' + r.photos.length + ' photo' + (r.photos.length > 1 ? 's' : '')));
+      b.appendChild(el('small', '', r.size || [r.plan ? '' : 'Outdoors', r.photos.length + ' photo' + (r.photos.length > 1 ? 's' : '')].filter(Boolean).join(' · ')));
       b.addEventListener('click', function () { stopPlay(); enterRoom(r); });
       list.appendChild(b);
       if (!r.plan) return;
@@ -386,7 +388,7 @@
       try { u._3d = Unit3D.create(uLayer, u.plan.model); u._3d.onFrame(placeDots); } catch (e) { u._3d = null; u._3dFailed = true; }
     }
     var on3 = !!(u._3d && !FORCE_FLAT);
-    $('pReplay').hidden = !on3;
+    $('pReplay').hidden = !on3 || !D.building;        // the breakdown starts from the building
     uLayer.classList.toggle('d3', on3); app.classList.toggle('d3', on3);
     uImg.style.display = masksEl.style.display = on3 ? 'none' : '';
     if (on3) { uPlane.style.width = '100%'; uPlane.style.height = '100%'; uPlane.style.transform = 'none'; uPlane.style.clipPath = ''; }
@@ -630,7 +632,8 @@
   }
 
   function buildRoomUI(u, r) {
-    $('rbFloor').textContent = D.property.address + ' · ' + (u.name || '');
+    var P = D.property || {};
+    $('rbFloor').textContent = [!P.auto && P.address, u.name].filter(Boolean).join(' · ');
     $('rbRoom').textContent = r.name + (r.size ? ' · ' + r.size : '');
     var chips = $('rbChips'); chips.innerHTML = '';
     u.rooms.forEach(function (x) {
@@ -696,7 +699,7 @@
       if (retreat) { await retreat; u._3d.interactive = true; }
       app.dataset.view = 'unit'; state.view = 'unit';
       panelOn(true); showDots(100); state.busy = false;
-    } else if (state.view === 'unit') {
+    } else if (state.view === 'unit' && D.building) {
       state.busy = true; var z = state.zone, u2 = state.unit;
       panelOn(false); hideDots();
       var ec = clipFor(u2.id + '_enter'), rev2 = ec && ec.rev;
@@ -715,7 +718,7 @@
   /* =============== layout, intro, wiring =============== */
   function relayout() {
     if (!D) return;
-    if (state.view === 'building') { curB = buildingRest(); setT(bPlane, curB); }
+    if (state.view === 'building') { if (D.building) { curB = buildingRest(); setT(bPlane, curB); } }
     else if (state.zone) { curB = zoomT(state.zone); setT(bPlane, curB); }
     if (g3(state.unit)) { if (state.view === 'unit') fit3d(state.unit); }
     else if (state.unit && uImg.naturalWidth) {
@@ -762,19 +765,39 @@
     if (state.view === 'building') requestAnimationFrame(function () { if (state.hover) showTag(state.hover); });
   }
 
+  // No building photo: go straight to the floor plan, the camera swooping down onto the 3D model.
+  async function openPlan(u) {
+    state.busy = true; state.unit = u; app.dataset.view = 'zoom';
+    hide(bLayer);
+    await prepareUnit(u); buildUnitUI(u, { label: u.name });
+    u.rooms.forEach(function (r) { preload(r.photos[0].src); });
+    uLayer.style.transition = 'none'; uLayer.style.opacity = 1; show(uLayer);
+    if (g3(u)) {
+      var v = u._3d; u._exploded = true; fit3d(u); v.interactive = false;
+      v.setStage({ roof: 1, sep: 1, cut: 1 }); v.setRig('top');
+      await v.flyTo('rest', reduce ? 0 : 1600, v.ease.out);
+      v.interactive = true;
+    } else { var rest = unitRest(u); setT(uPlane, rest); syncDots(rest); }
+    app.dataset.view = 'unit'; state.view = 'unit';
+    panelOn(true); showDots(120);
+    state.busy = false;
+  }
+
   async function start() {
-    var P = D.property, A = D.agent, V = D.viewer || {};
+    var P = D.property || (D.property = {}), A = D.agent || {}, V = D.viewer || {};
     if (D.theme && D.theme.accent) document.documentElement.style.setProperty('--accent', D.theme.accent);
-    document.title = P.address + ', ' + P.city + ' · Tour';
-    $('brandName').textContent = A.name; $('brandSub').textContent = [A.title, A.brokerage].filter(Boolean).join(' · ');
+    document.title = [!P.auto && P.address, !P.auto && P.city].filter(Boolean).join(', ') || 'Home';
+    document.title += ' · Tour';
+    $('brandName').textContent = A.name || ''; $('brandSub').textContent = [A.title, A.brokerage].filter(Boolean).join(' · ');
     $('hintText').textContent = coarse ? (V.hintTouch || 'Tap the home to explore') : (V.hint || 'Hover the home to explore');
-    $('foot').textContent = D.disclaimer || (A.name + ' · ' + A.brokerage);
+    $('foot').textContent = D.disclaimer || [A.name, A.brokerage].filter(Boolean).join(' · ');
     var T = D.tour || {};
     if (webUrl(T.walkthroughUrl)) { var w = $('navWalk'); w.href = T.walkthroughUrl; w.hidden = false; }
     if (webUrl(T.embedUrl)) $('navEmbed').hidden = false;
 
     Object.keys(D.units).forEach(function (k) { UNITS[k] = D.units[k]; UNITS[k].id = k; });
-    ZONES = D.building.zones.slice(); CLIPS = D.clips || {};
+    ZONES = D.building ? D.building.zones.slice() : []; CLIPS = D.clips || {};
+    if (!D.building) { $('hint').hidden = true; openPlan(UNITS[Object.keys(UNITS)[0]]); return; }
     bImg.alt = D.building.alt || ''; await loadImg(bImg, D.building.image);
     sizePlane(bPlane, bImg); clipCrop(bPlane, D.building.crop); buildZones();
     curB = buildingRest(); setT(bPlane, curB);

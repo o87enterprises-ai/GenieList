@@ -50,28 +50,9 @@
       <div class="dots" id="dots" aria-hidden="true"></div>
       <form id="newForm" novalidate>
         <fieldset class="step">
-          <h1 data-icon="pin">Where is the home?</h1>
-          <label>Street address<input name="address" autocomplete="street-address" required></label>
-          <label>City<input name="city" required></label>
-          <div class="pair">
-            <label>State (2 letters)<input name="state" required maxlength="2"></label>
-            <label>ZIP<input name="zip" required inputmode="numeric"></label>
-          </div>
-        </fieldset>
-        <fieldset class="step" hidden>
-          <h1 data-icon="users">Your name?</h1>
-          <p class="lede">Buyers see this on the tour.</p>
-          <label>Name<input name="agent" autocomplete="name" required></label>
-        </fieldset>
-        <fieldset class="step" hidden>
           <h1 data-icon="plan">Add the floor plan</h1>
           <p class="lede">One picture. A phone photo of the paper plan works if it is straight and bright.</p>
           <label class="drop" data-icon="plan">Tap to choose<input name="plan" type="file" accept="image/*" required></label>
-        </fieldset>
-        <fieldset class="step" hidden>
-          <h1 data-icon="home">Add the front photo</h1>
-          <p class="lede">The home from the street.</p>
-          <label class="drop" data-icon="home">Tap to choose<input name="front" type="file" accept="image/*" required></label>
         </fieldset>
         <fieldset class="step" hidden>
           <h1 data-icon="image">Add the room photos</h1>
