@@ -52,7 +52,7 @@ window.GLMail = (function () {
     go.disabled = true; app.say('Finding homes in the circle…');
     var q = '[out:json][timeout:25];nwr(around:' + radius() + ',' + c.lat.toFixed(6) + ',' + c.lng.toFixed(6) + ')["addr:housenumber"]["addr:street"];out tags center 600;';
     var ask = function (host) {
-      return fetch('https://' + host + '/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: q }) }).then(function (r) {
+      return fetch('https://' + host + '/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: q }), signal: AbortSignal.timeout(15000) }).then(function (r) {
         if (!r.ok) throw new Error('The address service is busy. Wait a minute and try again.');
         return r.json();
       });
@@ -69,7 +69,7 @@ window.GLMail = (function () {
       var fill = { city: common('city'), state: common('state'), zip: common('zip') };
       rows.forEach(function (r) { Object.keys(fill).forEach(function (k) { r[k] = r[k] || fill[k]; }); });
       take(rows, rows.length ? 'Check the town and ZIP before printing; the free map can miss them.' : 'The free map has no addresses here. Upload a list instead.');
-    }).catch(function (e) { app.say(e.message || 'The address search could not run.', true); }).finally(function () { go.disabled = false; });
+    }).catch(function (e) { app.say(/Timeout|Abort|Syntax/.test(e.name) ? 'The free address service is busy right now. Try again in a minute, or upload a list instead.' : e.message || 'The address search could not run.', true); }).finally(function () { go.disabled = false; });
   }
 
   function parseCsv(text) {
