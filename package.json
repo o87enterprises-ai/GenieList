@@ -5,9 +5,13 @@
   "scripts": {
     "test:db": "node --test \"db/test/*.test.mjs\"",
     "deploy:demo": "wrangler deploy -c wrangler.demo.jsonc",
-    "feedback": "node scripts/feedback.mjs"
+    "feedback": "node scripts/feedback.mjs",
+    "build:epk": "node scripts/build-epk.mjs",
+    "dev:epk": "wrangler dev -c wrangler.epk.jsonc",
+    "deploy:epk": "wrangler deploy -c wrangler.epk.jsonc"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.1"
+    "@electric-sql/pglite": "^0.6.1",
+    "sharp": "^0.33.5"
   }
 }

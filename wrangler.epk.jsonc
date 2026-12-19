@@ -1,0 +1,15 @@
+// Standalone EPK worker. Run with:
+//   npm run dev:epk
+//   npm run deploy:epk
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "genielist-epk",
+  "compatibility_date": "2026-06-01",
+  "assets": {
+    "directory": "./dist-epk",
+    "not_found_handling": "single-page-application"
+  },
+  "build": {
+    "command": "node scripts/build-epk.mjs"
+  }
+}
