@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GenieList — High-End Product Walkthrough</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;1,6..96,400;1,6..96,500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/walkthrough.css">
+</head>
+<body data-look="editorial" data-viewport="desktop">
+
+  <!-- Top floating walkthrough bar -->
+  <header class="wt-bar">
+    <div class="wt-brand">
+      <a class="wt-home" href="/" title="Back to GenieList">
+        <svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 9.5V21h14V9.5M10 21v-6h4v6"/></svg>
+      </a>
+      <span class="wt-dot"></span>
+      <span class="wt-title">GenieList</span>
+      <span class="wt-badge">Product Walkthrough</span>
+    </div>
+
+    <nav class="wt-steps" aria-label="Walkthrough chapters">
+      <button type="button" data-go="looks" class="on">1. Pick a look</button>
+      <button type="button" data-go="hero">2. Listing Site</button>
+      <button type="button" data-go="plan">3. The Plan</button>
+      <button type="button" data-go="room">4. Room Story</button>
+      <button type="button" data-go="tour">5. 3D Tour + Hotspots</button>
+    </nav>
+
+    <div class="wt-controls">
+      <button type="button" id="wtPrev" title="Previous step">←</button>
+      <button type="button" id="wtPlay">Auto Tour</button>
+      <button type="button" id="wtNext" title="Next step">→</button>
+      <button type="button" id="wtDevice" class="wt-pill" title="Switch desktop / mobile preview">Desktop</button>
+      <a class="wt-pill wt-cta" href="/">Use App</a>
+    </div>
+  </header>
+
+  <!-- 1. PICK A LOOK -->
+  <section id="sec-looks" class="wt-section active">
+    <div class="looks-wrap">
+      <div class="looks-head">
+        <h1>Pick a look</h1>
+        <p class="looks-sub">Three curated presentation directions for every listing. Choose one to preview the finished buyer experience.</p>
+      </div>
+
+      <div class="looks-grid">
+        <article class="look-card" data-look-pick="director" tabindex="0">
+          <div class="look-preview director-prev">
+            <div class="look-name">Name</div>
+            <div class="look-arch dark"></div>
+          </div>
+          <h2>Director</h2>
+          <p><em>You, front and centre</em></p>
+        </article>
+
+        <article class="look-card" data-look-pick="editorial" tabindex="0">
+          <div class="look-preview editorial-prev">
+            <div class="look-name caps">NAME</div>
+            <div class="look-arch grey"></div>
+          </div>
+          <h2>Editorial</h2>
+          <p><em>Bold black and white</em></p>
+        </article>
+
+        <article class="look-card" data-look-pick="showcase" tabindex="0">
+          <div class="look-preview showcase-prev">
+            <div class="look-name serif">Home</div>
+            <div class="look-arch house"></div>
+          </div>
+          <h2>Showcase</h2>
+          <p><em>One home, beautifully</em></p>
+        </article>
+      </div>
+
+      <div class="looks-foot">
+        <button type="button" class="btn-primary" id="startWithEditorial">Open Editorial Walkthrough →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. EDITORIAL LISTING HERO -->
+  <section id="sec-hero" class="wt-section">
+    <div class="site-shell">
+      <header class="site-nav">
+        <div class="site-brand">SAMPLE REALTY</div>
+        <nav class="site-links">
+          <button type="button" data-go="room">ROOMS</button>
+          <button type="button" data-go="plan">PLAN</button>
+          <button type="button" data-go="tour">SETTING</button>
+        </nav>
+        <button type="button" class="site-showing-btn" data-open-showing>ARRANGE A SHOWING</button>
+      </header>
+
+      <div class="crown-hero">
+        <div class="crown-eyebrow">CONDO · KING CITY, OR</div>
+        <div class="crown-word" aria-hidden="true">CROWN</div>
+        <div class="crown-photo-wrap">
+          <img id="crownHeroImg" alt="11490 SW Crown Dr #2 exterior" />
+        </div>
+        <div class="crown-bottom">
+          <div class="crown-addr">
+            <strong>11490 SW Crown Dr #2</strong>
+            <span>KING CITY, OR 97224</span>
+          </div>
+          <div class="crown-price">
+            <strong>$149,900</strong>
+            <span>1 BED · 1 BATH · 771 SQ FT</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-next-strip">
+        <span>Scroll or step to see the 3D plan</span>
+        <button type="button" class="link-gold" data-go="plan">View The Plan →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. THE PLAN (FURNISHED 3D CUTAWAY) -->
+  <section id="sec-plan" class="wt-section dark-navy">
+    <div class="plan-shell">
+      <div class="plan-header">
+        <span class="plan-num">02</span>
+        <h2 class="plan-title">The plan</h2>
+      </div>
+      <div class="plan-stage">
+        <canvas id="planCanvas"></canvas>
+        <div class="plan-tools">
+          <button type="button" id="planModeBtn" class="glass-pill">Switch to Hotspots View</button>
+          <button type="button" id="planResetBtn" class="glass-pill">Reset Angle</button>
+        </div>
+      </div>
+      <div class="plan-caption">
+        Drag to orbit · Scroll to zoom · Furnished 3D cutaway built from the real floor plan
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. EDITORIAL ROOM SPREAD -->
+  <section id="sec-room" class="wt-section light-editorial">
+    <div class="room-shell">
+      <header class="site-nav dark-text">
+        <div class="site-brand">SAMPLE REALTY</div>
+        <nav class="site-links">
+          <button type="button" data-go="room">ROOMS</button>
+          <button type="button" data-go="plan">PLAN</button>
+          <button type="button" data-go="tour">SETTING</button>
+        </nav>
+        <button type="button" class="site-showing-btn" data-open-showing>ARRANGE A SHOWING</button>
+      </header>
+
+      <div class="editorial-spread">
+        <div class="spread-main">
+          <img id="roomMainImg" alt="Living Room" />
+          <div class="spread-overlay-title">
+            <h2 id="roomTitle">Living Room</h2>
+            <span id="roomDim">18' 9" X 12' 4"</span>
+          </div>
+        </div>
+        <div class="spread-side">
+          <img id="roomSideImg" alt="Living Room detail" />
+        </div>
+      </div>
+
+      <div class="room-switcher">
+        <button type="button" class="rm-btn on" data-room="living">Living Room</button>
+        <button type="button" class="rm-btn" data-room="dining">Dining Area</button>
+        <button type="button" class="rm-btn" data-room="kitchen">Kitchen</button>
+        <button type="button" class="rm-btn" data-room="bedroom">Primary Bedroom</button>
+        <button type="button" class="rm-btn" data-room="bath">Bathroom</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. INTERACTIVE 3D TOUR + HOTSPOTS + RIGHT PANEL -->
+  <section id="sec-tour" class="wt-section tour-dark">
+    <div class="tour-layout">
+      <div class="tour-stage">
+        <canvas id="tourCanvas"></canvas>
+        <div class="tour-hint">Click any gold marker or room below to focus</div>
+        <div class="tour-disclaimer">
+          Floor plan and photos are from the active listing. The layout is not a survey.
+        </div>
+      </div>
+
+      <aside class="tour-panel">
+        <div class="tp-top">
+          <span class="tp-mls">ACTIVE · CONDO · MLS #355146663</span>
+          <button type="button" class="tp-close" data-go="looks" title="Close">✕</button>
+        </div>
+
+        <h2 class="tp-address">11490 SW Crown Dr #2, King City, OR 97224</h2>
+
+        <div class="tp-stats">
+          <div><strong>1</strong><span>BEDROOMS</span></div>
+          <div><strong>1</strong><span>BATHS</span></div>
+          <div><strong>771</strong><span>SQ FT</span></div>
+        </div>
+
+        <div class="tp-price-label">LIST PRICE</div>
+        <div class="tp-price">$149,900</div>
+
+        <p class="tp-desc">
+          A single-level 771 sq ft condo in the King City Civic Association — one bedroom, one bath,
+          a new vinyl slider to a private patio, and a park-greenbelt view. HOA $453/mo.
+        </p>
+
+        <ul class="tp-bullets">
+          <li>Built 1967</li>
+          <li>Private patio + green space</li>
+          <li>55+ community: golf, pool, clubhouse</li>
+          <li>Carport available · park view</li>
+          <li>HOA covers water, sewer, cable, internet</li>
+        </ul>
+
+        <div class="tp-rooms" id="tourRoomList"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ARRANGE A SHOWING MODAL -->
+  <div id="showingModal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="showingTitle">
+      <button type="button" class="modal-x" id="closeShowing">✕</button>
+      <div class="modal-eyebrow">PRIVATE TOUR REQUEST</div>
+      <h3 id="showingTitle">Arrange a showing</h3>
+      <p class="modal-sub">11490 SW Crown Dr #2, King City, OR 97224</p>
+      <form id="showingForm">
+        <label>Your name <input name="name" required placeholder="Alex Morgan"></label>
+        <label>Email or phone <input name="contact" required placeholder="alex@example.com"></label>
+        <label>Preferred time
+          <select name="when">
+            <option>This week · Morning</option>
+            <option>This week · Afternoon</option>
+            <option>This weekend</option>
+            <option>Ask me for options</option>
+          </select>
+        </label>
+        <button type="submit" class="btn-primary full">Request showing</button>
+      </form>
+      <div id="showingDone" hidden class="showing-done">
+        <h4>Request sent</h4>
+        <p>The listing agent will follow up to confirm your private walkthrough.</p>
+        <button type="button" class="btn-primary full" id="doneShowing">Back to Tour</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/walkthrough.js"></script>
+</body>
+</html>

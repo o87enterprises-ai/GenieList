@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GenieList Admin</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header>
+    <a href="/" class="brand">GenieList</a>
+    <div id="who"></div>
+  </header>
+
+  <main id="admin" hidden>
+    <h1>Admin</h1>
+    <p id="msg" class="msg" hidden></p>
+
+    <section id="notLead" hidden>
+      <p>This page is for the lead admin only.</p>
+      <a href="/">Back to GenieList</a>
+    </section>
+
+    <section id="leadPanel" hidden>
+      <h2>Request a new admin</h2>
+      <form id="requestForm">
+        <label>Partner's email
+          <input type="email" name="email" required placeholder="partner@example.com">
+        </label>
+        <button type="submit" id="requestGo">Request admin</button>
+      </form>
+
+      <h2>Requests</h2>
+      <table id="requests">
+        <thead>
+          <tr><th>Email</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+
+  <section id="signIn" hidden>
+    <h1>Sign in</h1>
+    <form id="signInForm">
+      <label>Email <input type="email" name="email" required></label>
+      <label>Password <input type="password" name="password" required></label>
+      <button type="submit">Sign in</button>
+    </form>
+    <p id="signInMsg" class="msg" hidden></p>
+  </section>
+
+  <script src="/lib/api.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>

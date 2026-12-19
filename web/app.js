@@ -24,27 +24,69 @@
   var icon = function (name) { var t = document.createElement('template'); t.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + '</svg>'; return t.content.firstChild; };
   [].forEach.call(document.querySelectorAll('[data-icon]'), function (n) { n.prepend(icon(n.dataset.icon)); });
 
-  // One tap per job, in the order they are done (the same order as the walkthrough). Tiles that don't work yet say so.
-  var TILES = [['Tour', 'box', /tour|3d|listing|photo/i], ['Site', 'globe', /site|web|page/i], ['Leads', 'users', /lead|buyer|client/i], ['Ads', 'megaphone', /\bads?\b|advert/i],
-    ['Post', 'send', /post|social/i], ['Mail', 'mail', /mail|postcard|farm/i], ['Charts', 'chart', /chart|visit|stat/i], ['Performance', 'search', /perform|competit|rank|google|seo|search/i]];
-  var works = function (label) { return label === 'Tour' || ((label === 'Site' || label === 'Leads' || label === 'Charts' || label === 'Performance' || label === 'Ads' || label === 'Post' || label === 'Mail') && !!GL.demo); };
+  // One tap per job, in the order they are done (the same order as the walkthrough).
+  var TILES = [
+    ['Tour', 'box', /tour|3d|listing|photo/i],
+    ['Site', 'globe', /site|web|page/i],
+    ['Leads', 'users', /lead|buyer|client/i],
+    ['Ads', 'megaphone', /\bads?\b|advert/i],
+    ['Post', 'send', /post|social/i],
+    ['Mail', 'mail', /mail|postcard|farm/i],
+    ['Charts', 'chart', /chart|visit|stat/i],
+    ['Performance', 'search', /perform|competit|rank|google|seo|search/i]
+  ];
+
+  // All pre-built modules are enabled in the main app.
+  var works = function (label) {
+    return label === 'Tour' || label === 'Site' || label === 'Leads' || label === 'Charts' ||
+      label === 'Performance' || label === 'Ads' || label === 'Post' || label === 'Mail';
+  };
+
   function open_(label) {
     if (label === 'Tour') return home_tours();
-    if (works(label)) return ({ Site: GLSite, Leads: GLLeads, Charts: GLCharts, Performance: GLPerf, Ads: GLAds, Post: GLPost, Mail: GLMail })[label].open();
+    if (/walkthrough/i.test(label)) return (location.href = '/walkthrough.html');
+
+    if (works(label)) {
+      var mods = {
+        Site: window.GLSite,
+        Leads: window.GLLeads,
+        Charts: window.GLCharts,
+        Performance: window.GLPerf,
+        Ads: window.GLAds,
+        Post: window.GLPost,
+        Mail: window.GLMail
+      };
+      var mod = mods[label];
+      if (mod && typeof mod.open === 'function') return mod.open();
+    }
+
     say(label + ' is coming soon.');
   }
+
   var pro = function () { return localStorage.getItem('genielist.pro') === '1'; };
   function button(label, ic, onClick, soon, cls) {
     var b = el('button', '', cls); b.type = 'button'; b.appendChild(icon(ic)); b.appendChild(el('span', label));
     if (soon) b.appendChild(el('small', 'Soon'));
     b.onclick = onClick; return b;
   }
+
   TILES.forEach(function (t) {
     var soon = !works(t[0]);
     $('tiles').appendChild(button(t[0], t[1], function () { say(''); open_(t[0]); }, soon, 'tile' + (soon ? ' soon' : '')));
     $('menu').appendChild(button(t[0], t[1], function () { say(''); view(GL.user() ? 'vHome' : 'vAuth'); open_(t[0]); }, soon));
   });
+
+  // Direct access to the high-end product walkthrough from the sidebar and home view.
+  $('menu').appendChild(button('Walkthrough', 'monitor', function () { say(''); location.href = '/walkthrough.html'; }));
   $('menu').appendChild(button('Settings', 'gear', function () { say(''); view('vSettings'); }));
+
+  if ($('tiles') && $('tiles').parentNode) {
+    var wtLink = el('button', 'Open Product Walkthrough →', 'link');
+    wtLink.type = 'button';
+    wtLink.style.marginTop = '14px';
+    wtLink.onclick = function () { say(''); location.href = '/walkthrough.html'; };
+    $('tiles').parentNode.appendChild(wtLink);
+  }
 
   function view(name) {
     ['vAuth', 'vHome', 'vTours', 'vNew', 'vSite', 'vLook', 'vSiteForm', 'vLeads', 'vCharts', 'vPerf', 'vAds', 'vPost', 'vMail', 'vSettings'].forEach(function (v) { $(v).hidden = v !== name; });
@@ -234,9 +276,10 @@
     e.preventDefault(); say('');
     var q = e.target.q.value.trim(); if (!q) return;
     e.target.reset();
+    if (/walkthrough|preview|demo/i.test(q)) return open_('Walkthrough');
     // Tour is tried last: "post my listing" means Post
     var hit = TILES.slice(1).concat(TILES[0]).filter(function (t) { return t[2].test(q); })[0];
-    if (hit) open_(hit[0]); else say('I can only open things for now. Try "tour".');
+    if (hit) open_(hit[0]); else say('Try "tour", "site", "leads", "ads", "post", "mail", "charts", "performance", or "walkthrough".');
   };
   $('newBtn').onclick = function () {
     say(''); $('newGo').disabled = false; $('newForm').reset();
