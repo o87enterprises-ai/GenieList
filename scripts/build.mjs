@@ -26,7 +26,7 @@ if (demo) {
   for (const f of ['index.html', 'editor/index.html', 'demo/index.html', 'demo/site/index.html']) {
     // the walkthrough runs in the app and carries on into the tour editor
     const guide = f === 'index.html' || f === 'editor/index.html' ? '<script src="/demo/guide.js"></script>\n' : '';
-    const html = readFileSync(`${out}/${f}`, 'utf8').replace('</body>', `<script src="/demo/demo.js"></script>\n${guide}</body>`);
+    const html = readFileSync(`${out}/${f}`, 'utf8').replace('</body>', `<script src="/demo/demo.js"></script>\n${guide}<script>window.O87_TOUR={steps:[{wait:2500},{wait:6000}]}</script>\n<script src="https://o87-portfolio.pages.dev/o87-tour-agent.js" defer></script>\n</body>`);
     writeFileSync(`${out}/${f}`, html);
   }
 }
