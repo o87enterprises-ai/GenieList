@@ -98,5 +98,11 @@ test('history is per user, and look-up results never go back to the model', () =
   const items = settle([card('1', 'read')], '1', { text: 'Ann, 503-555-0100' }, '2');
   save('a', store, items);
   assert.deepEqual(load('b', store), []);
-  assert.deepEqual(turns(load('a', store)), [{ me: false, text: 'Do it' }]);
+  assert.deepEqual(turns(load('a', store)), []); // neither the card nor the result
+});
+
+test('cards are not read back to the model, which would copy their words instead of using the tool', async () => {
+  const { turns } = await import('../../web/agent/history.js');
+  const out = turns([{ me: true, text: 'Make a tour' }, { me: false, text: 'Build a draft tour.', action: { name: 'make_tour', state: 'done' } }, { me: false, text: 'Built it.' }]);
+  assert.deepEqual(out.map((t) => t.text), ['Make a tour', 'Built it.']);
 });

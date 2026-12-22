@@ -80,7 +80,7 @@ export const dismiss = (userId, store, items, id) => {
 };
 
 /** The last messages for the model. Look-up results and anything a stranger wrote are marked private. */
-export const turns = (items) => items.filter((i) => !i.private).slice(-6).map(({ me, text }) => ({ me, text }));
+export const turns = (items) => items.filter((i) => !i.private && !i.action).slice(-6).map(({ me, text }) => ({ me, text }));
 
 /** Marks the card and adds what came of it. A failure is not "done". */
 export const settle = (items, id, done, resultId) => {
