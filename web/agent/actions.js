@@ -49,7 +49,11 @@ const A = (name, area, approval, about, inputs, card, covers = []) => ({ name, a
 
 export const ACTIONS = [
   A('list_tours', 'tours', 'read', 'Show their tours, with links to the live ones', {}, () => 'Show your tours'),
-  A('create_tour', 'tours', 'handoff', 'Start a new tour. They add the floor plan and photos themselves.', {},
+  A('make_tour', 'tours', 'change', 'Build a draft 3D tour from the floor plan and photos they attached. Use this whenever files are attached and they want a tour. It is saved as a draft, not published.',
+    { plan: opt('File name of the floor plan, if it is not obvious', 100), address: opt('Street address', 80), city: opt('City', 60), state: opt('State, 2 letters', 2), zip: opt('ZIP', 10),
+      price: opt('Price in dollars', 12), beds: opt('Bedrooms', 4), baths: opt('Bathrooms', 4), sqft: opt('Square feet', 8) },
+    (a) => `Build a draft tour${a.address ? ` of ${a.address}` : ''} from your attached floor plan and photos. Nothing is published.`, ['idb:put', 'idb:putPhoto']),
+  A('create_tour', 'tours', 'handoff', 'Open the New tour screen, only when they have attached no files.', {},
     () => 'Open “New tour” so you can add the floor plan and photos', ['idb:put', 'idb:putPhoto']),
   A('edit_tour', 'tours', 'handoff', 'Open the tour editor: rooms, photos, floor plan, details, preview', { tourId },
     (a, l) => `Open the editor for tour ${q(l, 'tourId', a)}`, ['rest:POST tours', 'rest:PATCH tours']),
@@ -155,6 +159,7 @@ export const EXCLUDED = {
   'post:/api/agent/key': 'credentials: only the key box sends the Groq key',
   'delete:/api/agent/key': 'credentials: only the chat settings remove the key',
   'post:/api/agent/chat': 'the agent itself',
+  'post:/api/agent/tour': 'the agent reading the floor plan and photos it was given',
   'post:/api/agent/log': 'the record of approved actions',
   'ls:gl_session': 'the sign-in session',
   'ls:genielist.agent': "the chat's own history",

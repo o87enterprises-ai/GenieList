@@ -1,6 +1,7 @@
 // Runs an action the person approved, through the same code the buttons use. The page (`w`) is passed in.
 // Returns { text, href?, hrefLabel?, failed?, leave? }. `leave` is an address to go to once the result is saved.
 import { ACTIONS, PALETTES, NETWORKS, SITE_FIELDS, checkArgs } from './actions.js';
+import { readHome } from './tour.js';
 
 /** These need only the database or the browser, so they run on any page. */
 export const ANYWHERE = new Set(['show_plan', 'buy_plan', 'manage_subscription', 'set_theme', 'save_look', 'show_look', 'sign_out']);
@@ -27,6 +28,23 @@ const RUN = {
     const { items, offline } = await w.GLApp.tours();
     const rows = items.map((t) => `${t.title || 'Untitled'}: ${t.note}${t.slug ? ` ${w.location.origin}/t/${t.slug}` : ''}`);
     return { text: listed(rows, offline ? 'Your account could not be reached.' : 'You have no tours yet.') };
+  },
+  async make_tour(w, a, api, files) {
+    const pictures = (files || []).filter((f) => /^image\//.test(f.type));
+    const plan = pictures.find((f) => f.name === a.plan) || pictures.find((f) => /plan/i.test(f.name));
+    if (!plan) return fail('Attach the floor plan (with “plan” in its file name, or tell me which file it is) and your photos, then ask again.');
+    const photos = pictures.filter((f) => f !== plan);
+    if (!photos.length) return fail('Attach your room photos along with the floor plan, then ask again.');
+    const { rooms, labels, why } = await readHome(w, api, plan, photos);
+    const facts = {};
+    for (const k of ['address', 'city', 'state', 'zip']) if (a[k]) facts[k] = a[k];
+    for (const k of ['price', 'beds', 'baths', 'sqft']) if (a[k]) facts[k] = Number(a[k]);
+    const made = await w.GLApp.makeTour(plan, photos, { facts, rooms, labels });
+    const placed = labels.filter(Boolean).length;
+    return {
+      text: `Built a draft tour: ${rooms.length || 'no'} rooms, ${placed} of ${photos.length} photos placed.${why ? ` ${why} Sort the rest in the editor.` : ' Check them, then press Publish when you are happy.'}`,
+      leave: `/editor/?tour=${made.id}`,
+    };
   },
   async create_tour(w) {
     w.GLApp.open('Tour'); w.document.getElementById('newBtn').click();

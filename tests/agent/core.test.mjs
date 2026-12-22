@@ -54,11 +54,14 @@ test('keys and card numbers are caught, ordinary numbers are not', () => {
   assert.ok(secretIn('hi', [{ kind: 'text', data: '4111111111111111' }]));
 });
 
-test('at most three images, and only the listed types', () => {
+test('photos for a tour can all be attached, but the model is shown only a few, the floor plan first', async () => {
+  const { forModel } = await import('../../web/agent/files.js');
   const png = (n) => ({ name: n + '.png', type: 'image/png', size: 10 });
-  const out = checkFiles([], [png(1), png(2), png(3), png(4), { name: 'a.pdf', type: 'application/pdf', size: 1 }, { name: 'n.md', type: '', size: 1 }]);
-  assert.equal(out.files.length, 4);
+  const out = checkFiles([], [...Array.from({ length: 41 }, (_, i) => png(i)), { name: 'a.pdf', type: 'application/pdf', size: 1 }, { name: 'n.md', type: '', size: 1 }]);
+  assert.equal(out.files.length, 41);
   assert.equal(out.problems.length, 2);
+  const seen = forModel([png(1), png(2), png(3), png('floor-plan'), { name: 'n.md', type: '', size: 1 }]);
+  assert.deepEqual(seen.map((x) => x.name), ['floor-plan.png', '1.png', '2.png', 'n.md']);
 });
 
 test('a card runs once: double press, reload and second tab', () => {

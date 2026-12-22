@@ -3,7 +3,7 @@
 import { ACTIONS, ID_KINDS, checkArgs } from './actions.js';
 import { execute, records, ANYWHERE } from './execute.js';
 import { approve, dismiss, load, save, settle, turns } from './history.js';
-import { ACCEPT, checkFiles, readFiles } from './files.js';
+import { ACCEPT, checkFiles, forModel, readFiles } from './files.js';
 import { SECRET_REPLY, secretIn } from './safety.js';
 
 const GL = window.GL;
@@ -288,7 +288,7 @@ async function send() {
   notice = '';
   let reply, found;
   try {
-    const read = await readFiles(attached);
+    const read = await readFiles(forModel(attached));
     // checked here so it is neither sent nor kept
     if (secretIn(text, read)) { notice = SECRET_REPLY; return; }
     found = await currentRecords();

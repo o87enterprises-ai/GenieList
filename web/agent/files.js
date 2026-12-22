@@ -1,6 +1,6 @@
 // What may be attached to a chat message. Files are read, sent once and dropped: they are never stored.
 export const ACCEPT = '.png,.jpg,.jpeg,.webp,.txt,.md';
-const MAX_EACH = 3; // images, and text files
+const MAX = { image: 40, text: 3 }; // a tour needs many photos; only a few are shown to the model
 const MAX_IMAGE = 8 * 1024 * 1024;
 const MAX_TEXT = 200_000;
 export const READ_CHARS = 4000;
@@ -18,8 +18,8 @@ export function checkFiles(have, added) {
   for (const f of added) {
     const kind = kindOf(f);
     if (!kind) problems.push(`${f.name} can't be attached. Use PNG, JPG, WebP, TXT or MD.`);
-    else if (files.filter((x) => kindOf(x) === kind).length >= MAX_EACH)
-      problems.push(`${f.name} was not added: at most ${MAX_EACH} ${kind === 'image' ? 'images' : 'text files'} a message.`);
+    else if (files.filter((x) => kindOf(x) === kind).length >= MAX[kind])
+      problems.push(`${f.name} was not added: at most ${MAX[kind]} ${kind === 'image' ? 'images' : 'text files'} a message.`);
     else if (f.size > (kind === 'image' ? MAX_IMAGE : MAX_TEXT))
       problems.push(`${f.name} is too big. ${kind === 'image' ? 'Images can be up to 8 MB.' : 'Text files can be up to 200 KB.'}`);
     else {
@@ -29,6 +29,12 @@ export function checkFiles(have, added) {
   }
   return { files, problems };
 }
+
+/** The few files the model is shown: a floor plan first, then a couple of pictures, then the text files. */
+export const forModel = (files) => {
+  const pictures = files.filter((f) => kindOf(f) === 'image').sort((a, b) => /plan/i.test(b.name) - /plan/i.test(a.name));
+  return [...pictures.slice(0, 3), ...files.filter((f) => kindOf(f) === 'text')];
+};
 
 /** Browser only. Images are scaled to 1024px JPEG, which also drops the camera's GPS data. */
 export const readFiles = (files) =>

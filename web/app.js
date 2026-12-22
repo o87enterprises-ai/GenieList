@@ -203,9 +203,19 @@
 
   // Only the floor plan and photos are asked for. The database wants a unique "address" per tour, so one is made up
   // and marked `auto`, which keeps it off the tour page.
-  function starter(urls, model) {
+  function starter(urls, model, extra) {
     var rooms = [['living', 'Living room', 35, 35], ['kitchen', 'Kitchen', 65, 35], ['bedroom', 'Primary bedroom', 35, 65], ['bath', 'Bathroom', 65, 65]]
       .map(function (r) { return { id: r[0], name: r[1], size: '', plan: { x: r[2], y: r[3] }, photos: [] }; });
+    // what the assistant read off the floor plan and photos replaces the starter rooms
+    var loose = urls.photos.map(function (s) { return { src: s }; });
+    if (extra && extra.rooms.length) {
+      rooms = extra.rooms.map(function (r, i) { return { id: 'room-' + (i + 1), name: r.name, size: '', plan: { x: r.x, y: r.y }, photos: [] }; });
+      loose = loose.filter(function (p, i) {
+        var room = rooms.filter(function (r) { return r.name === extra.labels[i]; })[0];
+        if (room) room.photos.push(p);
+        return !room;
+      });
+    }
     var plan = { image: urls.plan };
     if (model) plan.model = model;
     var listing = {
@@ -219,12 +229,23 @@
       { id: 'rooms-start', type: 'rooms-start', step: 'plan', text: 'Rename these starter rooms, add any that are missing, and drag each dot into place.' },
       { id: 'photos-start', type: 'photos-start', step: 'photos', text: 'Move each photo from "Not used" into its room.' },
     ];
-    return { listing: listing, unassigned: urls.photos.map(function (s) { return { src: s }; }), items: items, resolved: [] };
+    if (extra && extra.facts.address) listing.property = Object.assign({}, extra.facts);
+    if (extra && extra.rooms.length) {
+      items[0].text = 'Check the rooms read from your floor plan, and drag any dot that is off.';
+      items[1].text = 'Check each photo is in the right room.';
+    }
+    return { listing: listing, unassigned: loose, items: items, resolved: [] };
   }
 
   function createTour(f) {
     var go = $('newGo'); go.disabled = true;
-    var urls = { photos: [] }, model = null, files = [].slice.call(f.photos.files), done = 0, total = files.length + 1;
+    makeTour(f.plan.files[0], [].slice.call(f.photos.files))
+      .then(function (rec) { location.href = '/editor/?tour=' + rec.id; })
+      .catch(function (e) { go.disabled = false; fail(e); });
+  }
+  // a draft from a floor plan and photos, for the New tour screens and the assistant
+  function makeTour(planFile, files, extra) {
+    var urls = { photos: [] }, model = null, done = 0, total = files.length + 1;
     // saved on this device; nothing is uploaded until Publish
     var send = function (canvas, name) {
       return jpeg(canvas).then(function (b) { return GLLocal.putPhoto(b, name); })
@@ -232,7 +253,7 @@
     };
     GLLocal.persist();
     say('Reading the floor plan…');
-    toCanvas(f.plan.files[0], 1400).then(function (c) { model = modelFrom(c); return send(c, 'plan.jpg'); })
+    return toCanvas(planFile, 1400).then(function (c) { model = modelFrom(c); return send(c, 'plan.jpg'); })
       .then(function (u) {
         urls.plan = u;
         return files.reduce(function (p, file, i) {   // one at a time: gentle on a phone's memory
@@ -242,11 +263,9 @@
       })
       .then(function () {
         var title = 'Tour · ' + new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-        return GLLocal.put({ id: crypto.randomUUID(), owner: GL.user().id, title: title, draft: starter(urls, model),
+        return GLLocal.put({ id: crypto.randomUUID(), owner: GL.user().id, title: (extra && extra.facts.address) || title, draft: starter(urls, model, extra),
           remoteId: null, published: false, dirty: true, uploaded: {} });
-      })
-      .then(function (rec) { location.href = '/editor/?tour=' + rec.id; })
-      .catch(function (e) { go.disabled = false; fail(e); });
+      });
   }
 
   /* ---------------- new tour, one question per screen ---------------- */
@@ -261,7 +280,7 @@
   }
 
   // what the Site tile (sites.js) shares with this file
-  window.GLApp = { el: el, say: say, view: view, home: home, toCanvas: toCanvas, jpeg: jpeg, open: open_, tours: myTours, removeDraft: removeDraft };
+  window.GLApp = { el: el, say: say, view: view, home: home, toCanvas: toCanvas, jpeg: jpeg, open: open_, tours: myTours, removeDraft: removeDraft, makeTour: makeTour };
 
   /* ---------------- wiring ---------------- */
   $('authSwap').onclick = function () {

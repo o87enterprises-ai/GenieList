@@ -128,3 +128,39 @@ test('the picture is shown but never written to storage', async () => {
   assert.equal(load('u', store)[1].image, undefined);
   assert.equal(load('u', store)[1].download, undefined);
 });
+
+/* ---------------- a tour from the attached files ---------------- */
+const tourPage = () => {
+  const w = page();
+  w.GLApp.toCanvas = async () => ({ toDataURL: () => 'data:image/jpeg;base64,xx' });
+  w.GLApp.makeTour = async (plan, photos, extra) => { w.made = { plan: plan.name, photos: photos.map((f) => f.name), extra }; return { id: 'new1' }; };
+  return w;
+};
+const reader = async (path, method, body) => (body.plan ? { rooms: [{ name: 'Kitchen', x: 30, y: 40 }] } : { labels: body.photos.map(() => 'Kitchen') });
+const attached = [photo('front.jpg'), photo('floor-plan.jpg'), photo('k.jpg')];
+
+test('a draft tour is built with the rooms read and the photos placed', async () => {
+  const w = tourPage();
+  const out = await execute('make_tour', { address: '12 Oak St', price: '149900' }, w, reader, attached);
+  assert.deepEqual([w.made.plan, w.made.photos], ['floor-plan.jpg', ['front.jpg', 'k.jpg']]);
+  assert.deepEqual(w.made.extra.labels, ['Kitchen', 'Kitchen']);
+  assert.deepEqual(w.made.extra.facts, { address: '12 Oak St', price: 149900 });
+  assert.equal(out.leave, '/editor/?tour=new1');
+});
+
+test('the tour is still made when the pictures cannot be read', async () => {
+  const w = tourPage();
+  const limited = async () => ({ kind: 'limit', retryAfter: 3600, text: 'Today is used up.' });
+  const out = await execute('make_tour', {}, w, limited, attached);
+  assert.ok(!out.failed);
+  assert.match(out.text, /Today is used up/);
+  assert.deepEqual(w.made.extra.rooms, []);
+});
+
+test('a tour needs a floor plan and photos', async () => {
+  for (const files of [[], [photo('front.jpg'), photo('k.jpg')], [photo('floor-plan.jpg')]]) {
+    const out = await execute('make_tour', {}, tourPage(), reader, files);
+    assert.ok(out.failed, String(files.length));
+    assert.match(out.text, /floor plan|photo/i);
+  }
+});

@@ -110,7 +110,7 @@ async function once(key, messages, tools, f) {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
       // no thinking: it would be paid for out of the same small token budget
-      body: JSON.stringify({ model: MODEL, messages, tools, parallel_tool_calls: false, reasoning_effort: 'none', max_tokens: 1024, temperature: 0.2 }),
+      body: JSON.stringify({ model: MODEL, messages, tools, parallel_tool_calls: tools ? false : undefined, reasoning_effort: 'none', max_tokens: 1024, temperature: 0.2 }),
       signal: AbortSignal.timeout(45_000),
     });
     status = r.status;
@@ -218,6 +218,29 @@ export async function propose({ keys, message, files, history, records, look }, 
   return { kind: 'action', name: action.name, args };
 }
 
+/* ---------------- reading a floor plan and photos ---------------- */
+const isPicture = (v) => typeof v === 'string' && v.length <= MAX_IMAGE && /^data:image\/(png|jpeg|webp);base64,/.test(v);
+const PLAN_ASK = 'This is a floor plan of a home. List each room and where its middle is, as percentages of the picture from the left (x) and top (y). Answer with JSON only: {"rooms":[{"name":"Kitchen","x":30,"y":40}]}';
+const photoAsk = (rooms, n) => `These are ${n} photos of one home, in order. For each, name the room it shows, using only these names: ${rooms.join(', ')}. Use "" if none fits or it is outdoors. Answer with JSON only: {"labels":[...]} with exactly ${n} entries.`;
+
+export async function readPictures({ keys, plan, photos, rooms }, f = fetch) {
+  const pictures = plan ? [plan] : photos;
+  const content = [{ type: 'text', text: plan ? PLAN_ASK : photoAsk(rooms, photos.length) }, ...pictures.map((url) => ({ type: 'image_url', image_url: { url } }))];
+  const got = await rotate(keys, f)([{ role: 'user', content }]);
+  if (got.reply) return got.reply;
+  let data = {};
+  try { data = JSON.parse(/\{[\s\S]*\}/.exec(String(got.message.content))[0]); } catch { /* nothing readable */ }
+  if (!plan) return { labels: photos.map((_, i) => (rooms.includes(data.labels?.[i]) ? data.labels[i] : '')) };
+  const seen = {};
+  const inside = (v) => Math.min(95, Math.max(5, Math.round(Number(v)) || 50));
+  return {
+    rooms: (Array.isArray(data.rooms) ? data.rooms : []).map((r) => ({ name: flat(r?.name, 30), x: inside(r?.x), y: inside(r?.y) }))
+      .filter((r) => r.name).slice(0, 16)
+      // two bedrooms must still be told apart
+      .map((r) => { seen[r.name] = (seen[r.name] || 0) + 1; return seen[r.name] > 1 ? { ...r, name: `${r.name} ${seen[r.name]}` } : r; }),
+  };
+}
+
 /* ---------------- routes ---------------- */
 const isFile = (f) => typeof f?.name === 'string' && typeof f.data === 'string'
   && (f.kind === 'text' || (f.kind === 'image' && f.data.length <= MAX_IMAGE && /^data:image\/(png|jpeg|webp);base64,/.test(f.data)));
@@ -283,6 +306,21 @@ async function route(request, env, f, path, user) {
     return json({ ok: true });
   }
 
+  if (path === 'tour' && method === 'POST') {
+    const photos = Array.isArray(body.photos) ? body.photos : [];
+    const rooms = (Array.isArray(body.rooms) ? body.rooms : []).map((r) => flat(r, 30)).filter(Boolean).slice(0, 16);
+    const plan = body.plan;
+    if (plan ? !isPicture(plan) : !(photos.length && photos.length <= 5 && photos.every(isPicture) && rooms.length)) return json({ error: 'Those pictures could not be read.' }, 400);
+    const keys = await storedKeys();
+    if (!keys.length) return json({ needKey: true }, 409);
+    try {
+      return json(await readPictures({ keys, plan, photos, rooms }, f));
+    } catch (e) {
+      if (e instanceof BadKey) return json({ needKey: true }, 409);
+      throw e;
+    }
+  }
+
   if (path === 'chat' && method === 'POST') {
     const message = typeof body.message === 'string' ? body.message.trim().slice(0, 2000) : '';
     const files = Array.isArray(body.files) ? body.files.filter(isFile).slice(0, 6) : [];
@@ -306,7 +344,7 @@ async function route(request, env, f, path, user) {
 
 /** Returns a response for an agent address, or null for anything else. */
 export async function agent(request, env, f = (...a) => fetch(...a)) {
-  const m = /^\/api\/agent\/(key|chat|look|log)$/.exec(new URL(request.url).pathname);
+  const m = /^\/api\/agent\/(key|chat|look|log|tour)$/.exec(new URL(request.url).pathname);
   if (!m) return null;
   // not switched on until both secrets are set; the widget then stays hidden
   if (!(env.AGENT_KEY_SECRET?.length >= 32 && env.SUPABASE_SERVICE_ROLE_KEY)) return json({ on: false, error: 'The assistant is not switched on yet.' }, 503);

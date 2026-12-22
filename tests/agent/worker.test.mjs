@@ -216,3 +216,30 @@ test('a short answer stays with the subject of the last question', async () => {
   assert.equal(out.name, 'list_ad_subjects');
   assert.ok(w.sent[1].body.tools.some((t) => t.function.name === 'download_ad'));
 });
+
+/* ---------------- reading a floor plan and photos ---------------- */
+const picture = 'data:image/jpeg;base64,AAAA';
+const reads = async (groq, body) => {
+  const w = world({ groq });
+  await w.call('key', 'POST', { key: KEY });
+  return { w, got: await w.call('tour', 'POST', body) };
+};
+
+test('rooms are read off the floor plan and kept inside it', async () => {
+  const content = 'Here: {"rooms":[{"name":"Kitchen","x":30,"y":40},{"name":"Kitchen","x":900,"y":-5},{"name":"","x":1,"y":1}]}';
+  const { w, got } = await reads([{ content }], { plan: picture });
+  assert.deepEqual(got.body.rooms, [{ name: 'Kitchen', x: 30, y: 40 }, { name: 'Kitchen 2', x: 95, y: 5 }]);
+  assert.equal(w.sent[0].body.tools, undefined);
+  assert.equal(w.sent[0].body.parallel_tool_calls, undefined);
+});
+
+test('each photo is matched to one of those rooms, or to none', async () => {
+  const content = '{"labels":["Kitchen","Garage",""]}';
+  const { got } = await reads([{ content }], { photos: [picture, picture, picture], rooms: ['Kitchen'] });
+  assert.deepEqual(got.body.labels, ['Kitchen', '', '']);
+});
+
+test('only pictures are sent on, five at most', async () => {
+  assert.equal((await reads([], { plan: 'https://elsewhere.test/x.jpg' })).got.status, 400);
+  assert.equal((await reads([], { photos: Array(6).fill(picture), rooms: ['Kitchen'] })).got.status, 400);
+});
