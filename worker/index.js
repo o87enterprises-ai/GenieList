@@ -1,5 +1,6 @@
 import { billing } from './billing.js';
 import { agent } from './agent.js';
+import { cloudflare } from './cloudflare.js';
 
 // GenieList's own Worker. Static pages come from dist/; this handles the public tour link and the page config.
 // SUPABASE_URL and SUPABASE_ANON_KEY are public values (row level security protects the data).
@@ -33,6 +34,8 @@ export default {
     if (paid) return paid;
     const assisted = await agent(request, env);
     if (assisted) return assisted;
+    const hosted = await cloudflare(request, env);
+    if (hosted) return hosted;
     if (url.pathname === '/api/config') return json({ url: env.SUPABASE_URL || '', anonKey: env.SUPABASE_ANON_KEY || '' });
 
     const page = await publicPage(url, env);

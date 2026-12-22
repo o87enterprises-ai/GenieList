@@ -4,6 +4,7 @@
 // Secrets: AGENT_KEY_SECRET (32+ random characters), SUPABASE_SERVICE_ROLE_KEY.
 import { ACTIONS, AREAS, ID_KINDS, areaOf, checkArgs, toolsFor } from '../web/agent/actions.js';
 import { SECRET_REPLY, looksSecret, secretIn } from '../web/agent/safety.js';
+import { db, json, signedIn } from './common.js';
 
 const MODEL = 'qwen/qwen3.8-27b';
 const MAX_KEYS = 10;
@@ -14,7 +15,6 @@ const GROQ = 'https://api.groq.com/openai/v1/';
 const MAX_BODY = 18_000_000;
 const MAX_IMAGE = 5_600_000; // about 4 MB of picture, the most Groq takes inline
 
-const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const flat = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
 /* ---------------- the key ---------------- */
@@ -45,27 +45,10 @@ async function testKey(key, f) {
   }
 }
 
-/* ---------------- database (service role) and sign-in ---------------- */
-async function db(env, f, path, init = {}) {
-  const key = env.SUPABASE_SERVICE_ROLE_KEY;
-  const r = await f(env.SUPABASE_URL + '/rest/v1/' + path, {
-    ...init,
-    headers: { apikey: key, authorization: 'Bearer ' + key, 'content-type': 'application/json', ...init.headers },
-  });
-  if (!r.ok) throw new Error(`Database ${r.status}`);
-  return init.method ? null : r.json();
-}
+/* ---------------- database rows ---------------- */
 const upsert = (env, f, table, row) =>
   db(env, f, `${table}?on_conflict=user_id`, { method: 'POST', headers: { prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(row) });
 
-async function signedIn(request, env, f) {
-  const authorization = request.headers.get('authorization') || '';
-  if (!authorization.startsWith('Bearer ')) return null;
-  const r = await f(env.SUPABASE_URL + '/auth/v1/user', { headers: { apikey: env.SUPABASE_ANON_KEY, authorization } });
-  if (!r.ok) return null;
-  const user = await r.json();
-  return typeof user?.id === 'string' ? user : null;
-}
 
 /* ---------------- asking Groq ---------------- */
 class BadKey extends Error {}

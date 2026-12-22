@@ -10,6 +10,7 @@ create table public.cf_connections (
   subdomain       text,
   refresh_token   text,
   published       boolean not null default false,
+  photos          jsonb not null default '{}',   -- what was sent before, {id: {hash, size}}
   last_publish_at timestamptz,
   updated_at      timestamptz not null default now()
 );
