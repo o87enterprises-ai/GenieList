@@ -83,6 +83,18 @@ test('a page saved after disconnecting is served by us again', async () => {
   assert.equal((await anon(db, 'select public.public_site($1) as p', ['ann'])).p.url, null);
 });
 
+test('one account cannot fill the database with pages, and can still edit at the limit', async () => {
+  const { db, paid } = await fresh();
+  const ids = [];
+  for (let n = 0; n < 100; n++) {
+    ids.push(crypto.randomUUID());
+    await db.query(`insert into public.sites (id, owner_id, slug, look, title, data) values ($1,$2,$3,'director','t','{}')`, [ids[n], paid, 'p' + n]);
+  }
+  await assert.rejects(add(db, paid, 'one-more'));
+  await as(db, 'authenticated', paid, () => db.query(
+    `insert into public.sites (id, slug, look, title, data) values ($1,'p0','director','new','{}') on conflict (id) do update set title = excluded.title`, [ids[0]]));
+});
+
 test('browsers cannot read connections or states, or set where a page lives', async () => {
   const { db, paid } = await fresh();
   await add(db, paid, 'ann');

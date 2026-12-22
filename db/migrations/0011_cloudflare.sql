@@ -57,6 +57,17 @@ begin
 end $$;
 create trigger sites_back_home before update on public.sites for each row execute function public.sites_back_home();
 
+-- Self-hosting is free, so the number of pages one account can keep is bounded.
+create function public.sites_cap() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.sites where id = new.id) and (select count(*) from public.sites where owner_id = new.owner_id) >= 100 then
+    raise exception 'That is the most pages one account can have.';
+  end if;
+  return new;
+end $$;
+create trigger sites_cap before insert on public.sites for each row execute function public.sites_cap();
+
 drop policy sites_insert on public.sites;
 drop policy sites_update on public.sites;
 create policy sites_insert on public.sites for insert to authenticated with check (owner_id = auth.uid() and public.can_save_pages());

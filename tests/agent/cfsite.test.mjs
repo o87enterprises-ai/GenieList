@@ -11,7 +11,7 @@ const page = (slug, look = 'director', data = {}) =>
 async function ready(over) {
   const w = world(over);
   await w.connect();
-  w.rows.sites.push(page('ann'));
+  w.rows.sites.push({ ...page('ann'), external_url: 'https://genielist-site.ann.workers.dev/ann/' });
   w.publish = (body = { photos: { [PHOTO]: jpeg } }) => w.call('publish', { method: 'POST', body });
   w.again = (body) => { w.rows.cf_connections[0].last_publish_at = null; return w.publish(body); };
   return w;
@@ -59,6 +59,7 @@ test('showcase pages stay with us, and a hosted page lists no homes yet', async 
   await w.publish();
   assert.ok(!w.state.manifest['/12-oak/index.html']);
   assert.equal(w.rows.sites[1].external_url, undefined);
+  assert.equal(w.rows.sites[1].look, 'showcase');
 });
 
 test('only genielist-site is ever written', async () => {
@@ -82,7 +83,7 @@ test('a failed upload deploys nothing', async () => {
   const w = await ready({ fail: (m, u) => (u.pathname.endsWith('/assets/upload') ? no(500, 1) : null) });
   assert.equal((await w.publish()).status, 502);
   assert.equal(w.state.puts.length, 0);
-  assert.equal(w.rows.sites[0].external_url, undefined);
+  assert.equal(w.rows.cf_connections[0].published, false);
 });
 
 test('access removed at Cloudflare drops the connection and says connect again', async () => {
@@ -100,14 +101,21 @@ test('the rotated token is stored even when the publish then fails', async () =>
   assert.notEqual(w.rows.cf_connections[0].refresh_token, before);
 });
 
-test('a missing workers.dev name is made, or asked for when taken', async () => {
-  const made = await ready({ subdomain: null });
-  assert.equal((await made.publish()).body.url, 'https://genielist-site.ann-lee.workers.dev');
-  const w = await ready({ subdomain: null, taken: ['ann-lee'] });
+test('a missing workers.dev name is asked for, never made from their email', async () => {
+  const w = await ready({ subdomain: null, taken: ['ann'] });
   const r = await w.publish();
   assert.deepEqual([r.status, r.body.needSubdomain], [409, true]);
-  assert.equal((await w.publish({ photos: { [PHOTO]: jpeg }, subdomain: 'Bad Name!' })).status, 400);
-  assert.equal((await w.publish({ photos: { [PHOTO]: jpeg }, subdomain: 'ann-homes' })).body.url, 'https://genielist-site.ann-homes.workers.dev');
+  assert.equal(w.state.subdomain, null);
+  const send = (subdomain) => w.publish({ photos: { [PHOTO]: jpeg }, subdomain });
+  assert.equal((await send('Bad Name!')).status, 400);
+  assert.equal((await send('ann')).body.needSubdomain, true);
+  assert.equal((await send('ann-homes')).body.url, 'https://genielist-site.ann-homes.workers.dev');
+});
+
+test('a name they already have is never changed', async () => {
+  const w = await ready();
+  await w.publish({ photos: { [PHOTO]: jpeg }, subdomain: 'other' });
+  assert.equal(w.state.subdomain, 'ann');
 });
 
 test('an unverified email is said plainly', async () => {
@@ -141,4 +149,87 @@ test('publishing without a connection asks for one', async () => {
   const w = world();
   const r = await w.call('publish', { method: 'POST', body: { photos: {} } });
   assert.deepEqual([r.status, r.body.reconnect], [409, true]);
+});
+
+const ID = '22222222-2222-4333-8444-555555555555';
+const sent = (over = {}) => ({ id: ID, slug: 'new', look: 'editorial', palette: 'mono', title: 'New', data: { agent: { name: 'Ann' } }, ...over });
+
+test('a page sent with the publish is saved only once it is live', async () => {
+  const bad = await ready({ fail: (m, u) => (u.pathname.endsWith('/assets/upload') ? no(500, 1) : null) });
+  await bad.publish({ photos: { [PHOTO]: jpeg }, pages: [sent()] });
+  assert.equal(bad.rows.sites.length, 1);
+  const w = await ready();
+  assert.equal((await w.publish({ photos: { [PHOTO]: jpeg }, pages: [sent()] })).status, 200);
+  const row = w.rows.sites.find((r) => r.id === ID);
+  assert.deepEqual([row.owner_id, row.external_url], ['user-a', 'https://genielist-site.ann.workers.dev/new/']);
+  assert.ok(w.state.manifest['/new/data.json']);
+});
+
+test('a page we still serve is not moved by publishing another', async () => {
+  const w = await ready();
+  w.rows.sites.push(page('stays', 'editorial'));
+  await w.publish();
+  assert.ok(!w.state.manifest['/stays/index.html']);
+  assert.equal(w.rows.sites[1].external_url, undefined);
+});
+
+test('someone else\'s page or address cannot be taken', async () => {
+  const w = await ready();
+  w.rows.sites.push({ ...page('bobs'), id: ID, owner_id: 'user-b' });
+  for (const p of [sent(), sent({ id: '33333333-2222-4333-8444-555555555555', slug: 'bobs' })]) {
+    assert.equal((await w.again({ photos: { [PHOTO]: jpeg }, pages: [p] })).status, 409);
+  }
+  assert.equal(w.state.puts.length, 0);
+  assert.equal(w.rows.sites[1].owner_id, 'user-b');
+});
+
+test('pages that are not pages are refused', async () => {
+  const w = await ready();
+  for (const p of [sent({ id: 'x' }), sent({ slug: '../up' }), sent({ look: 'showcase' }), sent({ data: 'text' }), sent({ title: 'x'.repeat(201) })]) {
+    assert.equal((await w.publish({ photos: {}, pages: [p] })).status, 400);
+  }
+});
+
+test('our own OAuth settings being wrong does not drop their connection', async () => {
+  const w = await ready();
+  w.state.dead = 'invalid_client';
+  assert.equal((await w.publish()).status, 502);
+  assert.ok(w.rows.cf_connections[0].refresh_token);
+});
+
+test('a publish in progress cannot bring back a disconnected token', async () => {
+  const w = await ready();
+  w.state.fail = (m, u) => { if (u.pathname === '/oauth2/token') w.rows.cf_connections[0].refresh_token = null; return null; };
+  await w.publish();
+  assert.equal(w.rows.cf_connections[0].refresh_token, null);
+});
+
+test('a failed publish still counts toward the limit', async () => {
+  const w = await ready({ fail: (m, u) => (u.pathname.endsWith('/assets-upload-session') ? no(500, 1) : null) });
+  await w.publish();
+  assert.equal((await w.publish()).status, 429);
+});
+
+test('two publishes at once: only one runs', async () => {
+  const w = await ready();
+  const both = await Promise.all([w.publish(), w.publish()]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 429]);
+  assert.equal(w.state.puts.length, 1);
+});
+
+test('a deploy that lands but is not recorded does not lock us out', async () => {
+  let once = true;
+  const w = await ready({ fail: (m, u) => {
+    if (once && m === 'PUT' && u.pathname.endsWith('/scripts/genielist-site')) { once = false; w.state.script = true; return no(500, 1); }
+    return null;
+  } });
+  await w.publish();
+  assert.equal((await w.again()).status, 200);
+});
+
+test('after the site is live, a later failure is a warning, not a failed publish', async () => {
+  const w = await ready({ fail: (m, u) => (u.pathname.endsWith('/genielist-site/subdomain') ? no(500, 1) : null) });
+  const r = await w.publish();
+  assert.equal(r.status, 200);
+  assert.ok(r.body.warning);
 });

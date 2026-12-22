@@ -43,6 +43,8 @@ window.GL = (function () {
   function fromLink() {
     var h = new URLSearchParams(location.hash.slice(1));
     if (!h.get('access_token')) return Promise.resolve();
+    // someone already signed in stays who they are: a link must not swap the account under them
+    if (read()) { history.replaceState(null, '', location.pathname + location.search); return Promise.resolve(); }
     var t = h.get('access_token');
     history.replaceState(null, '', location.pathname + location.search);
     return call('/auth/v1/user', {}, t).then(function (user) {

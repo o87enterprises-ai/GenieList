@@ -4,7 +4,7 @@
   var $ = function (s) { return document.querySelector(s); };
   var el = function (tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var source = window.SITE_DATA || new URLSearchParams(location.search).get('data') || '../../template/listing.json';
+  var source = window.siteData(window.SITE_DATA || new URLSearchParams(location.search).get('data'), '../../template/listing.json');
   var base = new URL(source, location.href);
   // listing paths are written relative to the tour page, so resolve them the way the tour does
   var assets = new URL(window.SITE_ASSETS || '../../template/', location.href);
@@ -77,7 +77,7 @@
 
     inside.filter(function (r) { return r.size; }).forEach(function (r) { var li = el('li', '', r.name); li.appendChild(el('small', '', r.size)); $('.sizes').appendChild(li); });
     $('[data-tour]').target = '_top';
-    $('[data-tour]').href = L.tourUrl || '../../template/index.html?data=' + encodeURIComponent(base.href);
+    $('[data-tour]').href = L.tourUrl ? window.webLink(L.tourUrl, base) : '../../template/index.html?data=' + encodeURIComponent(base.href);
 
     var outside = [];
     unit.rooms.filter(function (r) { return !r.plan; }).forEach(function (r) { r.photos.forEach(function (p) { outside.push([p.src, r.name]); }); });

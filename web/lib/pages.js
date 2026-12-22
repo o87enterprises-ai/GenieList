@@ -104,19 +104,23 @@ window.GLPages = (function () {
 
   // One publish at a time: two at once would spend the same sign-in token twice.
   var queue = Promise.resolve();
-  function publish(ids) {
+  function publish(ids, pages) {
     var run = function () {
       var photos = {}, name, waited = false, asked = 0;
       var send = function () {
-        return cf('publish', 'POST', { photos: photos, subdomain: name }).then(function (r) {
-          if (r.status === 200) return r.body.url;
+        return cf('publish', 'POST', { photos: photos, subdomain: name, pages: pages }).then(function (r) {
+          if (r.status === 200) {
+            if (r.body.warning) window.alert(r.body.warning);
+            return r.body.url;
+          }
           if (r.body.missing && asked++ < 2) return each(r.body.missing, function (id) { return add(photos, id); }).then(send);
           if (r.body.retryAfter && !waited) {
             waited = true;
             return new Promise(function (done) { setTimeout(done, r.body.retryAfter * 1000); }).then(send);
           }
           if (r.body.needSubdomain) {
-            name = window.prompt(r.body.error + '\nChoose your web address name (small letters, numbers, dashes):', name || '');
+            var suggested = String(read('gl_demo_agent', {}).name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+            name = window.prompt(r.body.error + '\nSmall letters, numbers and dashes. It is part of your web address.', name || suggested);
             if (name) return send();
           }
           throw new Error(r.body.error || 'Publishing did not work. Try again.');
@@ -129,27 +133,20 @@ window.GLPages = (function () {
     return result;
   }
 
-  // Saves the rows with /p/ photo addresses and publishes once. If that fails, our copy is put back as it was.
+  // Sends the pages with /p/ photo addresses. The Worker saves our copy only once they are live.
   function hosted(sites) {
-    var ids = [], changed = [];
-    return GL.rest('sites?select=id,slug,look,palette,title,data').then(function (before) {
-      return each(sites, function (site) {
-        return data(site).then(function (made) {
-          var out = GLLocal.map(made, function (s) {
-            if (s.indexOf('local:') !== 0) return s;
-            var id = s.slice(6);
-            if (ids.indexOf(id) < 0) ids.push(id);
-            return '/p/' + id + '.jpg';
-          });
-          return save(site, out).then(function () { changed.push(site.id); });
+    var ids = [], pages = [];
+    return each(sites, function (site) {
+      return data(site).then(function (made) {
+        var out = GLLocal.map(made, function (s) {
+          if (s.indexOf('local:') !== 0) return s;
+          var id = s.slice(6);
+          if (ids.indexOf(id) < 0) ids.push(id);
+          return '/p/' + id + '.jpg';
         });
-      }).then(function () { return publish(ids); }).catch(function (error) {
-        return each(changed, function (id) {
-          var old = before.filter(function (r) { return r.id === id; })[0];
-          return (old ? save(old, old.data) : remove(id)).catch(function () {});
-        }).then(function () { throw error; });
+        pages.push({ id: site.id, slug: site.slug, look: site.look, palette: site.palette || null, title: String(site.title).slice(0, 200), data: out });
       });
-    });
+    }).then(function () { return publish(ids, pages); });
   }
 
   function allow(look) {
@@ -163,8 +160,13 @@ window.GLPages = (function () {
   // Puts several pages online at once. Gives {id: address} for the ones now on their own Cloudflare.
   function putAll(sites) {
     var where = {};
-    return status().then(function (cloud) {
-      var own = cloud.connected ? sites.filter(function (s) { return s.look !== 'showcase'; }) : [];
+    var cloud, paid = false;
+    return status().then(function (found) {
+      cloud = found;
+      return cloud.connected ? GL.rpc('can_publish_pages').then(function (ok) { paid = ok === true; }) : null;
+    }).then(function () {
+      // a paid agent's page that we serve now stays with us until they choose to move it
+      var own = cloud.connected ? sites.filter(function (s) { return s.look !== 'showcase' && (s.url || s.move || !s.online || !paid); }) : [];
       var rest = sites.filter(function (s) { return own.indexOf(s) < 0; });
       return each(rest, function (site) {
         // we host these: paid plans only, asked before any upload so the reason is plain
@@ -184,10 +186,10 @@ window.GLPages = (function () {
   var put = function (site) { return putAll([site]).then(function (where) { return where[site.id]; }); };
 
   // `spare` is the page's device photo, removed from our storage too when no other page uses it.
-  function drop(id, spare) {
-    return remove(id).then(status).then(function (cloud) {
+  function drop(id, spare, there) {
+    return remove(id).then(function () {
       // their site is rebuilt without it; if that fails the page is still listed here to delete again
-      return cloud.connected ? publish([]) : null;
+      return there ? status().then(function (cloud) { return cloud.connected ? publish([], []) : null; }) : null;
     }).then(function () {
       var urls = read('gl_site_urls', {});
       if (!spare || !urls[spare]) return;

@@ -47,7 +47,7 @@ function base64(bytes) {
 
 // call(path, init) asks the Cloudflare API and gives back `result`, or throws.
 // kept: {path: {hash, size}} for files Cloudflare should already hold. Nothing is deployed if one of them is not there.
-export async function deploy(call, account, files, kept = {}) {
+export async function deploy(call, account, files, kept = {}, beforePut = async () => {}) {
   const manifest = { ...kept };
   const byHash = new Map();
   for (const [path, f] of files) {
@@ -70,6 +70,8 @@ export async function deploy(call, account, files, kept = {}) {
     const r = await call(`${base}/assets/upload?base64=true`, { method: 'POST', headers: { authorization: 'Bearer ' + session.jwt }, body: form });
     if (r?.jwt) done = r.jwt;
   }
+  if (session.buckets?.length && done === session.jwt) throw new Error('upload did not finish');
+  await beforePut();
   const form = new FormData();
   form.append('metadata', new Blob([JSON.stringify({
     compatibility_date: '2026-06-01',

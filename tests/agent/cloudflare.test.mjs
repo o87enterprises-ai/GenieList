@@ -52,7 +52,7 @@ test('the stored token is sealed and never in a response', async () => {
   assert.equal(w.rows.cf_connections[0].user_id, 'user-a');
   assert.doesNotMatch(w.rows.cf_connections[0].refresh_token, /refresh-/);
   const status = await w.call('status');
-  assert.deepEqual(status.body, { on: true, connected: true, account: 'Ann Lee', url: null });
+  assert.deepEqual(status.body, { on: true, connected: true, account: 'ann@example.com Account', url: null });
   assert.doesNotMatch(done.text + status.text, /refresh-|access|client-secret/);
 });
 
@@ -70,4 +70,11 @@ test('the feature is off when a secret is missing', async () => {
   const envOver = { CF_CLIENT_SECRET: '' };
   assert.deepEqual((await w.call('status', { envOver })).body, { on: false });
   assert.equal((await w.call('start', { method: 'POST', envOver })).status, 503);
+});
+
+test('a sign-in with more than one account is not guessed at', async () => {
+  const w = world({ accounts: [{ id: 'acc', name: 'Me' }, { id: 'brokerage', name: 'Work' }] });
+  const r = await w.connect();
+  assert.equal(r.headers.get('location'), '/?cf=many');
+  assert.equal(w.rows.cf_connections.length, 0);
 });

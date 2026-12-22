@@ -77,7 +77,7 @@ const RUN = {
   async restore_tour_backup(w) { w.GLApp.open('Tour'); return { text: 'Press “Restore a backup” under your tours and pick the file.' }; },
 
   async list_sites(w) {
-    return { text: listed(w.GLSite.all().map((s) => `${s.title} (${s.look}) ${w.location.origin}/s/${s.slug}`), 'You have no pages yet.') };
+    return { text: listed(w.GLSite.all().map((s) => `${s.title} (${s.look}) ${s.url || `${w.location.origin}/s/${s.slug}`}`), 'You have no pages yet.') };
   },
   async create_site(w, args) {
     const a = checked('create_site', args);

@@ -14,17 +14,31 @@ export function world(over = {}) {
   const calls = [];
   const state = { subdomain: 'ann', script: false, seen: new Set(), refresh: 1, puts: [], revoked: [], ...over };
 
-  const match = (u) => (row) => [...u.searchParams].every(([k, v]) => !v.startsWith('eq.') || String(row[k]) === v.slice(3));
+  const match = (u) => (row) => [...u.searchParams].every(([k, v]) => {
+    if (k === 'or') return v.slice(1, -1).split(',').some((c) => {
+      const [col, op] = c.split('.');
+      const arg = c.slice(col.length + op.length + 2).replace(/"/g, '');
+      return op === 'is' ? row[col] == null : row[col] != null && row[col] < arg;
+    });
+    return !v.startsWith('eq.') || String(row[k]) === v.slice(3);
+  });
   async function table(u, init) {
     const name = u.pathname.split('/').pop();
     const hit = rows[name].filter(match(u));
+    if (state.db?.(init.method || 'GET', name)) return new Response('no', { status: 500 });
     if (init.method === 'POST') {
-      const row = { created_at: new Date().toISOString(), published: false, photos: {}, ...JSON.parse(init.body) };
-      const old = rows[name].find((r) => r.user_id === row.user_id && name === 'cf_connections');
-      if (old) Object.assign(old, JSON.parse(init.body)); else rows[name].push(row);
+      for (const sent of [JSON.parse(init.body)].flat()) {
+        const key = name === 'sites' ? 'id' : 'user_id';
+        const old = name !== 'cf_states' && rows[name].find((r) => r[key] === sent[key]);
+        if (old) Object.assign(old, sent);
+        else rows[name].push({ created_at: new Date().toISOString(), ...(name === 'cf_connections' ? { published: false, photos: {} } : {}), ...sent });
+      }
       return new Response(null, { status: 201 });
     }
-    if (init.method === 'PATCH') { hit.forEach((r) => Object.assign(r, JSON.parse(init.body))); return new Response(null, { status: 204 }); }
+    if (init.method === 'PATCH') {
+      hit.forEach((r) => Object.assign(r, JSON.parse(init.body)));
+      return init.headers.prefer ? Response.json(hit) : new Response(null, { status: 204 });
+    }
     if (init.method === 'DELETE') { rows[name] = rows[name].filter((r) => !hit.includes(r)); return Response.json(hit); }
     return Response.json(hit);
   }
@@ -36,11 +50,11 @@ export function world(over = {}) {
     if (u.hostname === 'dash.cloudflare.com') {
       const form = new URLSearchParams(init.body);
       if (u.pathname === '/oauth2/revoke') { state.revoked.push(form.get('token')); return new Response('{}'); }
-      if (state.dead) return Response.json({ error: 'invalid_grant' }, { status: 400 });
+      if (state.dead) return Response.json({ error: state.dead === true ? 'invalid_grant' : state.dead }, { status: state.dead === true ? 400 : 401 });
       return Response.json({ access_token: 'access', refresh_token: 'refresh-' + state.refresh++ });
     }
     const p = u.pathname.replace('/client/v4', '');
-    if (p === '/accounts') return ok([{ id: 'acc', name: 'Ann Lee' }]);
+    if (p === '/accounts') return ok(state.accounts ?? [{ id: 'acc', name: 'ann@example.com Account' }]);
     if (p === '/accounts/acc/workers/subdomain') {
       if (method === 'PUT') {
         const wanted = JSON.parse(init.body).subdomain;

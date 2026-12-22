@@ -10,6 +10,9 @@ const API = 'https://api.cloudflare.com/client/v4';
 const MAX_BODY = 25_000_000;
 const PHOTO_ID = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const NAME = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+const SLUG = /^[a-z0-9-]{1,120}$/;
+const MAX_PAGES = 100;
+const GAP = 30_000;
 
 const on = (env) => !!(env.CF_CLIENT_ID && env.CF_CLIENT_SECRET && env.CF_SCOPES && env.CF_TOKEN_SECRET?.length >= 32 && env.SUPABASE_SERVICE_ROLE_KEY);
 const utf8 = (s) => new TextEncoder().encode(s);
@@ -69,7 +72,10 @@ async function callback(request, url, env, f) {
   const tokens = r.ok ? await r.json() : null;
   if (!tokens?.refresh_token) return back('failed');
   const found = await f(API + '/accounts', { headers: { authorization: 'Bearer ' + tokens.access_token } });
-  const account = found.ok ? (await found.json()).result?.[0] : null;
+  const accounts = found.ok ? (await found.json()).result : null;
+  // publishing into the wrong one (their brokerage's, say) is worse than asking again
+  if (accounts?.length > 1) return back('many');
+  const account = accounts?.[0];
   if (!account) return back('failed');
 
   const old = await connection(env, f, asked.user_id);
@@ -102,45 +108,64 @@ async function disconnect(env, f, user) {
 
 const reconnect = () => json({ reconnect: true, error: 'Connect your Cloudflare account again, then publish.' }, 409);
 
-// A fresh access token. Cloudflare may hand out a new refresh token each time, so it is stored at once.
+// A fresh access token. Cloudflare may hand out a new refresh token each time, so it is stored at once. Both writes
+// apply only to the token just used, so a disconnect or a newer token made meanwhile is left alone.
 async function access(env, f, user, c) {
+  const used = `cf_connections?${mine(user.id)}&refresh_token=eq.${encodeURIComponent(c.refresh_token)}`;
+  const write = (refresh_token) => db(env, f, used, { method: 'PATCH', body: JSON.stringify({ refresh_token }) });
   const r = await oauth(env, f, 'token', { grant_type: 'refresh_token', refresh_token: await open(env.CF_TOKEN_SECRET, user.id, c.refresh_token) });
-  if (r.status === 400 || r.status === 401) {
-    await change(env, f, user.id, { refresh_token: null });
+  const t = await r.json().catch(() => null);
+  // only their grant being gone drops it; a fault in our own settings must not
+  if (t?.error === 'invalid_grant') {
+    await write(null);
     return null;
   }
-  if (!r.ok) throw new Error('token ' + r.status);
-  const t = await r.json();
-  if (t.refresh_token) await change(env, f, user.id, { refresh_token: await seal(env.CF_TOKEN_SECRET, user.id, t.refresh_token) });
+  if (!r.ok || !t?.access_token) throw new Error('token ' + r.status);
+  if (t.refresh_token) await write(await seal(env.CF_TOKEN_SECRET, user.id, t.refresh_token));
   return t.access_token;
 }
 
-// Their free workers.dev name: the one they have, or one made from their account name.
+// Their free workers.dev name. It covers their whole account, so one is only made from a name they typed.
 async function subdomain(call, c, wanted) {
   const path = `/accounts/${c.account_id}/workers/subdomain`;
-  if (!wanted) {
-    try {
-      const has = await call(path);
-      if (has?.subdomain) return has.subdomain;
-    } catch (e) {
-      if (!missing(e)) throw e;
-    }
-  }
-  const name = wanted || String(c.account_name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'genielist-' + c.user_id.slice(0, 8);
   try {
-    await call(path, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ subdomain: name }) });
+    const has = await call(path);
+    if (has?.subdomain) return { name: has.subdomain };
   } catch (e) {
-    if (e instanceof CfError && e.status === 409) return null;
+    if (!missing(e)) throw e;
+  }
+  if (!wanted) return { ask: 'Choose your web address name.' };
+  try {
+    await call(path, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ subdomain: wanted }) });
+  } catch (e) {
+    if (e instanceof CfError && e.status === 409) return { ask: 'That web address name is taken. Choose another.' };
     throw e;
   }
-  return name;
+  return { name: wanted };
 }
 
 const fromBase64 = (s) => Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0));
 
+// A page as the browser sends it, or null if it is not one we can host.
+function asPage(p) {
+  const ok = p && PHOTO_ID.test(p.id) && SLUG.test(p.slug) && (p.look === 'director' || p.look === 'editorial')
+    && (p.palette == null || (typeof p.palette === 'string' && p.palette.length <= 30))
+    && typeof p.title === 'string' && p.title.length <= 200
+    && p.data && typeof p.data === 'object' && !Array.isArray(p.data) && JSON.stringify(p.data).length <= 200_000;
+  return ok ? { id: p.id, slug: p.slug, look: p.look, palette: p.palette || null, title: p.title, data: p.data } : null;
+}
+
 async function publish(request, env, f, user) {
+  const large = () => json({ error: 'Those photos are too large to publish at once. Use smaller ones.' }, 413);
+  if (Number(request.headers.get('content-length')) > MAX_BODY) return large();
+  const c = await connection(env, f, user.id);
+  if (!c?.refresh_token) return reconnect();
+  const busy = (seconds) => json({ error: 'Just published. Wait half a minute and try again.', retryAfter: seconds }, 429);
+  const wait = c.last_publish_at ? Math.ceil((Date.parse(c.last_publish_at) + GAP - Date.now()) / 1000) : 0;
+  if (wait > 0) return busy(wait);
+
   const raw = await request.text();
-  if (raw.length > MAX_BODY) return json({ error: 'Those photos are too large to publish at once. Use smaller ones.' }, 413);
+  if (raw.length > MAX_BODY) return large();
   let body;
   try { body = JSON.parse(raw) ?? {}; } catch { return json({ error: 'That could not be read.' }, 400); }
   const sent = {};
@@ -152,17 +177,36 @@ async function publish(request, env, f, user) {
   }
   const wanted = body.subdomain === undefined ? '' : String(body.subdomain);
   if (wanted && !NAME.test(wanted)) return json({ needSubdomain: true, error: 'Use small letters, numbers and dashes only.' }, 400);
+  const incoming = Array.isArray(body.pages ?? []) ? (body.pages ?? []).map(asPage) : [null];
+  if (incoming.length > 10 || incoming.includes(null)) return json({ error: 'That page could not be read.' }, 400);
 
-  const c = await connection(env, f, user.id);
-  if (!c?.refresh_token) return reconnect();
-  const wait = c.last_publish_at ? Math.ceil((Date.parse(c.last_publish_at) + 30_000 - Date.now()) / 1000) : 0;
-  if (wait > 0) return json({ error: 'Just published. Wait half a minute and try again.', retryAfter: wait }, 429);
+  const rows = await db(env, f, `sites?owner_id=eq.${encodeURIComponent(user.id)}&select=id,slug,look,palette,title,data,external_url,updated_at&order=updated_at.desc`);
+  const added = incoming.filter((p) => !rows.some((r) => r.id === p.id));
+  if (rows.length + added.length > MAX_PAGES) return json({ error: 'That is the most pages one account can have.' }, 409);
+  // checked before deploying, so a page can never be live and then refused by the database
+  for (const p of incoming) {
+    const [sameSlug] = await db(env, f, `sites?slug=eq.${p.slug}&select=id`);
+    if (sameSlug && sameSlug.id !== p.id) return json({ error: 'That page address is taken. Change the name a little.' }, 409);
+    if (added.includes(p) && (await db(env, f, `sites?id=eq.${p.id}&select=id`)).length) return json({ error: 'That page belongs to another account.' }, 409);
+  }
 
-  const rows = await db(env, f, `sites?owner_id=eq.${encodeURIComponent(user.id)}&select=id,slug,look,palette,title,data&order=updated_at.desc`);
-  const pages = rows.filter((p) => p.look !== 'showcase');
+  // what is already out in their account, with what was just sent in front; pages we still serve stay with us
+  const now = new Date().toISOString();
+  const pages = [
+    ...incoming.map((p) => ({ ...p, updated_at: now })),
+    ...rows.filter((r) => r.external_url && r.look !== 'showcase' && !incoming.some((p) => p.id === r.id)),
+  ];
   const ids = photoIds(pages);
   const unknown = ids.filter((id) => !sent[id] && !c.photos?.[id]);
   if (unknown.length) return json({ missing: unknown }, 409);
+
+  // one publish at a time, and at most one every half minute, counting the ones that fail
+  const free = encodeURIComponent(`"${new Date(Date.now() - GAP).toISOString()}"`);
+  const claimed = await db(env, f, `cf_connections?${mine(user.id)}&or=(last_publish_at.is.null,last_publish_at.lt.${free})`,
+    { method: 'PATCH', headers: { prefer: 'return=representation' }, body: JSON.stringify({ last_publish_at: now }) });
+  if (!claimed.length) return busy(GAP / 1000);
+  // an answer that only asks for something more does not use up the turn
+  const ask = async (reply) => { await change(env, f, user.id, { last_publish_at: null }); return json(reply, 409); };
 
   try {
     const token = await access(env, f, user, c);
@@ -174,8 +218,8 @@ async function publish(request, env, f, user) {
       try { await call(`/accounts/${c.account_id}/workers/scripts/${SCRIPT}/settings`); } catch (e) { if (!missing(e)) throw e; taken = false; }
       if (taken) return json({ error: `Your Cloudflare account already has a Worker named ${SCRIPT}. Rename or delete it there, then publish.` }, 409);
     }
-    const name = await subdomain(call, c, wanted);
-    if (!name) return json({ needSubdomain: true, error: 'That web address name is taken. Choose another.' }, 409);
+    const web = await subdomain(call, c, wanted);
+    if (web.ask) return await ask({ needSubdomain: true, error: web.ask });
 
     const asset = async (path) => {
       const r = await env.ASSETS.fetch(new URL(path.replace(/index\.html$/, '').replace(/\.html$/, ''), request.url));
@@ -187,19 +231,28 @@ async function publish(request, env, f, user) {
       photos: Object.fromEntries(ids.filter((id) => sent[id]).map((id) => [id, sent[id]])),
     });
     const kept = Object.fromEntries(ids.filter((id) => !sent[id]).map((id) => [`/p/${id}.jpg`, c.photos[id]]));
-    const done = await deploy(call, c.account_id, files, kept);
-    if (done.missing) return json({ missing: done.missing }, 409);
+    // marked ours just before it becomes ours, so a lost reply cannot lock us out of our own site
+    const done = await deploy(call, c.account_id, files, kept, () => change(env, f, user.id, { published: true }));
+    if (done.missing) return await ask({ missing: done.missing });
 
-    // ours from here on, whatever happens next
-    const now = { ...c, subdomain: name, published: true };
-    const photos = Object.fromEntries(ids.map((id) => [id, done.manifest[`/p/${id}.jpg`]]));
-    await change(env, f, user.id, { published: true, subdomain: name, photos, last_publish_at: new Date().toISOString() });
-    await call(`/accounts/${c.account_id}/workers/scripts/${SCRIPT}/subdomain`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: true }) });
-    const url = address(now);
-    for (const p of pages) {
-      await db(env, f, `sites?id=eq.${encodeURIComponent(p.id)}`, { method: 'PATCH', body: JSON.stringify({ external_url: `${url}/${p.slug}/` }) });
+    // the site is live from here: a later failure is told, not reported as a failed publish
+    const url = address({ published: true, subdomain: web.name });
+    let warning;
+    const after = async (work, told) => {
+      try { await work(); } catch (e) { console.error('cloudflare after deploy', e.message); warning = told; }
+    };
+    await after(() => change(env, f, user.id, { subdomain: web.name, photos: Object.fromEntries(ids.map((id) => [id, done.manifest[`/p/${id}.jpg`]])) }),
+      'Your site is published, but GenieList could not note it. Publish once more.');
+    await after(() => call(`/accounts/${c.account_id}/workers/scripts/${SCRIPT}/subdomain`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: true }) }),
+      'Your site is uploaded, but its web address is not switched on yet. Publish once more.');
+    if (pages.length) {
+      await after(() => db(env, f, 'sites?on_conflict=id', {
+        method: 'POST',
+        headers: { prefer: 'resolution=merge-duplicates' },
+        body: JSON.stringify(pages.map((p) => ({ id: p.id, owner_id: user.id, slug: p.slug, look: p.look, palette: p.palette, title: p.title, data: p.data, updated_at: p.updated_at, external_url: `${url}/${p.slug}/` }))),
+      }), 'Your site is published, but GenieList could not save the page. Publish once more.');
     }
-    return json({ url });
+    return json(warning ? { url, warning } : { url });
   } catch (e) {
     if (e instanceof CfError && e.code === 10034) return json({ error: 'Cloudflare asks you to confirm your email address first. Open their email, then publish again.' }, 403);
     if (e instanceof CfError && e.status === 401) return reconnect();

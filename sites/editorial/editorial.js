@@ -5,7 +5,7 @@
   var all = function (s) { return document.querySelectorAll(s); };
   var el = function (tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var base = new URL(window.SITE_DATA || new URLSearchParams(location.search).get('data') || '../director/profile.json', location.href);
+  var base = new URL(window.siteData(window.SITE_DATA || new URLSearchParams(location.search).get('data'), '../director/profile.json'), location.href);
   var assets = new URL(window.SITE_ASSETS || '../../template/', location.href);
   var get = function (u) { return fetch(u).then(function (r) { return r.json(); }); };
   var asset = function (src) { return new URL(src, assets).href; };
@@ -38,7 +38,7 @@
       unit.rooms.forEach(function (r) { if (r.photos[0]) photos.push(asset(r.photos[0].src)); });
 
       var card = el('a', 'home rise'); card.target = '_top';
-      card.href = new URL(x.entry.page, base).href + '?data=' + encodeURIComponent(x.data.href);
+      card.href = window.webLink(x.entry.page, base) + '?data=' + encodeURIComponent(x.data.href);
       var frame = el('div', 'frame'), img = el('img'); img.src = asset(L.building.image); img.alt = p.address; img.loading = 'lazy'; frame.appendChild(img);
       var info = el('div', 'info'), dl = el('dl');
       info.appendChild(el('h3', '', p.address));

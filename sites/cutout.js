@@ -1,3 +1,13 @@
+// A design's words come from the address in its link, so they are only read from this site, and only web links
+// among them are followed. Anything else could run script here.
+window.siteData = function (src, fallback) {
+  try { if (src && new URL(src, location.href).origin === location.origin) return src; } catch (e) { /* not an address */ }
+  return fallback;
+};
+window.webLink = function (to, base) {
+  try { var u = new URL(to, base); if (u.protocol === 'https:' || u.protocol === 'http:') return u.href; } catch (e) { /* not an address */ }
+  return '#';
+};
 // Cut a headshot out of a flat studio backdrop. Returns false (nothing changed) if the backdrop isn't flat.
 window.cutBackdrop = function(ctx, w, h) {
   var img = ctx.getImageData(0, 0, w, h), d = img.data, n = w * h;

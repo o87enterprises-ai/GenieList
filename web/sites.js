@@ -33,6 +33,7 @@ window.GLSite = (function () {
           GLPages.disconnect().then(function () { app.say('Disconnected.'); host(); }, function (e) { go.disabled = false; app.say(e.message, true); });
         };
       } else {
+        box.appendChild(el('p', 'You are signed in to GenieList as ' + ((GL.user() || {}).email || 'this account') + '.'));
         box.appendChild(el('p', 'Your website lives in your own free Cloudflare account, on every GenieList plan.'));
         var steps = el('ol'), first = el('li'), join = el('a', 'Sign up at Cloudflare');
         join.href = 'https://dash.cloudflare.com/sign-up'; join.target = '_blank'; join.rel = 'noopener';
@@ -76,7 +77,11 @@ window.GLSite = (function () {
       };
       var view = el('a', 'View', 'btn'); view.href = url; view.target = '_blank';
       var up = el('button', 'Put online', 'btn'); up.type = 'button';
-      up.onclick = function () { up.disabled = true; app.say('Putting your page online…'); online(s).then(function () { list(); app.say('Your page is online.'); }, function (e) { up.disabled = false; app.say(e.message, true); }); };
+      up.onclick = function () {
+        if (s.online && !confirm('Move "' + s.title + '" to your Cloudflare account? The moved page does not list your homes yet.')) return;
+        s.move = !!s.online;
+        up.disabled = true; app.say('Putting your page online…'); online(s).then(function () { list(); app.say('Your page is online.'); }, function (e) { up.disabled = false; app.say(e.message, true); });
+      };
       var move = shown && cloud.connected && !s.url && s.look !== 'showcase';
       if (move) up.textContent = 'Move to my Cloudflare';
       (shown ? [copy, edit, del, view].concat(move ? [up] : []) : [edit, del, up]).forEach(function (n) { li.appendChild(n); });
@@ -96,7 +101,7 @@ window.GLSite = (function () {
     if (!site) return Promise.resolve(false);
     var rest = sites().filter(function (x) { return x.id !== id; });
     var spare = site.home ? site.home.frontRef : rest.some(function (x) { return x.look !== 'showcase'; }) ? null : me().portraitRef;
-    return (site.online && !GL.demo ? GLPages.drop(id, spare) : Promise.resolve()).then(function () { keep(rest); return true; });
+    return (site.online && !GL.demo ? GLPages.drop(id, spare, !!site.url) : Promise.resolve()).then(function () { keep(rest); return true; });
   }
   // Changes the words on a page already made, as the edit form does (which costs nothing). Returns the fields changed.
   var HOME = ['address', 'city', 'state', 'zip', 'price', 'beds', 'baths', 'sqft', 'blurb', 'name', 'brokerage', 'phone'];
@@ -199,7 +204,7 @@ window.GLSite = (function () {
       else { v.portraitRef = photo; Object.assign(agent, v); title = v.name + ' · ' + LOOKS[key][0]; }
       localStorage.setItem('gl_demo_agent', JSON.stringify(agent));
       var id = editing ? editing.id : crypto.randomUUID();
-      site = { id: id, look: key, title: title, online: !!(editing && editing.online), slug: editing ? editing.slug : slugify(home ? v.address : v.name) + '-' + id.slice(0, 6), home: home ? v : null,
+      site = { id: id, look: key, title: title, online: !!(editing && editing.online), url: editing ? editing.url : undefined, slug: editing ? editing.slug : slugify(home ? v.address : v.name) + '-' + id.slice(0, 6), home: home ? v : null,
         palette: editing ? editing.palette : GLPalettes.chosen(key) };
       keep([site].concat(sites().filter(function (x) { return x.id !== id; })));
       return online(site);

@@ -328,12 +328,17 @@
   GL.fromLink().catch(function (e) { say(e.message, true); }).then(home).then(function () {
     if (location.search === '?billing=success') say('Thank you. Your plan will be active in a moment.');
     // back from Cloudflare: show the Site screen once every script has loaded
-    var cf = /^\?cf=(connected|failed)$/.exec(location.search);
+    var cf = /^\?cf=(connected|failed|many)$/.exec(location.search);
     if (!cf || !GL.user()) return;
     history.replaceState(null, '', location.pathname);
     var show = function () {
       window.GLSite.open();
-      say(cf[1] === 'connected' ? 'Cloudflare is connected. Publish a page, or move one you already have.' : 'Cloudflare was not connected. Try again.', cf[1] === 'failed');
+      var told = {
+        connected: 'Cloudflare is connected to ' + GL.user().email + '. Publish a page, or move one you already have.',
+        failed: 'Cloudflare was not connected. Try again.',
+        many: 'That Cloudflare sign-in has more than one account. Press Connect again and allow only your own.',
+      };
+      say(told[cf[1]], cf[1] !== 'connected');
     };
     if (document.readyState === 'complete') show(); else window.addEventListener('load', show);
   });

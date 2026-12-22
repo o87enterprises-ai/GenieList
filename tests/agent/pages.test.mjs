@@ -50,7 +50,8 @@ test('connected: nothing is uploaded to storage, the photos go with the publish'
   const url = await w.pages.put(SITE);
   assert.equal(url, 'https://genielist-site.ann.workers.dev/ann/');
   assert.equal(w.log.uploads.length, 0);
-  assert.equal(w.log.saved[0].data.agent.portrait, `/p/${A}.jpg`);
+  assert.equal(w.log.saved.length, 0);
+  assert.equal(w.log.published[0].pages[0].data.agent.portrait, `/p/${A}.jpg`);
   assert.deepEqual(Object.keys(w.log.published[0].photos), [A]);
 });
 
@@ -76,21 +77,23 @@ test('a photo missing on this device names the page and publishes nothing', asyn
 test('two pages changed at once are published once', async () => {
   const w = world();
   await w.pages.putAll([SITE, { ...SITE, id: 'id-2', slug: 'ann-2', look: 'editorial' }]);
-  assert.equal(w.log.saved.length, 2);
   assert.equal(w.log.published.length, 1);
+  assert.equal(w.log.published[0].pages.length, 2);
 });
 
-test('a failed publish puts our copy back as it was', async () => {
-  const old = { id: 'id-1', slug: 'ann', look: 'director', title: 'Ann', data: { agent: { portrait: 'https://store.test/old.jpg' } } };
-  const w = world({ paid: true, rows: [old], replies: [() => Response.json({ error: 'No luck.' }, { status: 502 })] });
-  await assert.rejects(w.pages.put(SITE), /No luck/);
-  assert.equal(w.log.saved.at(-1).data.agent.portrait, 'https://store.test/old.jpg');
-});
-
-test('a new page that fails to publish leaves no row behind', async () => {
+test('a failed publish leaves our copy alone', async () => {
   const w = world({ replies: [() => Response.json({ error: 'No luck.' }, { status: 502 })] });
-  await assert.rejects(w.pages.put(SITE));
-  assert.match(w.log.deleted[0], /id-1/);
+  await assert.rejects(w.pages.put(SITE), /No luck/);
+  assert.deepEqual([w.log.saved.length, w.log.deleted.length], [0, 0]);
+});
+
+test('a connected paid agent keeps a page on /s/ until they move it', async () => {
+  const w = world({ paid: true });
+  assert.equal(await w.pages.put({ ...SITE, online: true }), undefined);
+  assert.equal(w.log.published.length, 0);
+  assert.ok(await w.pages.put({ ...SITE, online: true, move: true }));
+  assert.ok(await w.pages.put({ ...SITE, online: true, url: 'https://x.test/ann/' }));
+  assert.equal(w.log.published.length, 2);
 });
 
 test('just published: it waits and tries again', async () => {
@@ -115,9 +118,12 @@ test('showcase on their own Cloudflare: free is told it is coming, paid stays ho
   assert.equal(w.log.published.length, 0);
 });
 
-test('deleting a hosted page republishes the site without it', async () => {
+test('only deleting a hosted page republishes the site', async () => {
+  const other = world();
+  await other.pages.drop('id-9', null, false);
+  assert.equal(other.log.published.length, 0);
   const w = world();
-  await w.pages.drop('id-1', null);
+  await w.pages.drop('id-1', null, true);
   assert.equal(w.log.deleted.length, 1);
   assert.equal(w.log.published.length, 1);
 });

@@ -188,6 +188,13 @@ test('a connected account is not charged a site use, others are', async () => {
   assert.deepEqual(ours.charged, ['site']);
 });
 
+test('the assistant lists where each page really is', async () => {
+  const w = { location: { origin: 'https://app.test' }, GLSite: { all: () => [{ title: 'A', look: 'director', slug: 'a', url: 'https://x.test/a/' }, { title: 'B', look: 'director', slug: 'b' }] } };
+  const r = await execute('list_sites', {}, w);
+  assert.match(r.text, /https:\/\/x\.test\/a\//);
+  assert.match(r.text, /https:\/\/app\.test\/s\/b/);
+});
+
 test('a delete that fails is said, not reported as done', async () => {
   const w = house(true, { refuse: true });
   const r = await execute('delete_site', { siteId: 'id-1' }, w.w);
