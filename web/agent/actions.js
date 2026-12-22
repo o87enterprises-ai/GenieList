@@ -93,7 +93,7 @@ export const ACTIONS = [
   A('open_ads', 'ads', 'handoff', 'Open the Ads screen to see the ads and agree colours', {}, () => 'Open the Ads screen', ['ls:gl_demo_adlooks']),
   A('make_ad', 'ads', 'change', 'Make a new ad picture from the photo of a home they attached, and show it. Use this when they ask for an ad. Needs the price and size facts: ask if one is missing.',
     { address: str('Street address', 80), city: str('City', 60), state: str('State, 2 letters', 2), zip: opt('ZIP', 10), price: str('Price in dollars', 20), beds: str('Bedrooms', 20), baths: str('Bathrooms', 20), sqft: str('Square feet', 20),
-      brokerage: opt('Their brokerage', 60), photo: opt('File name of the attached photo of the home, not the floor plan', 100), format: one('square unless they say otherwise', FORMATS, false),
+      brokerage: opt('Their brokerage', 60), name: opt('Their own name, if they gave it', 60), phone: opt('Their phone, if they gave it', 30), photo: opt('File name of the attached photo of the home, not the floor plan', 100), format: one('square unless they say otherwise', FORMATS, false),
       palette: one('Colours, if they ask for some', PALETTES.showcase, false) },
     (a) => `Make a ${a.format || 'square'} ad for ${a.address}, $${Number(a.price).toLocaleString('en-US')}. It counts against your ad allowance.`, ['use:ads']),
   A('download_ad', 'ads', 'final', 'Download one finished ad picture or flyer. It counts against the plan.',

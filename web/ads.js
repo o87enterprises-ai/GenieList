@@ -33,7 +33,7 @@ window.GLAds = (function () {
     var fmt = GLArt.formats.filter(function (f) { return f[0] === format; })[0];
     var mine = studio.read('gl_demo_agent', {});
     return studio.tools().then(GLArt.ready).then(function () { return createImageBitmap(file); }).then(function (bmp) {
-      var home = Object.assign({}, facts, { brokerage: facts.brokerage || mine.brokerage || '' });
+      var home = Object.assign({}, facts, { brokerage: facts.brokerage || mine.brokerage || '', name: facts.name || mine.name || '', phone: facts.phone || mine.phone || '' });
       home.word = window.bigWord(home.address);
       var colours = facts.palette || GLPalettes.chosen('showcase') || varied(home.brokerage + home.address);
       var canvas = GLArt.draw('showcase', fmt, { house: GLArt.house(bmp), home: home }, colours), flyer = format === 'flyer';

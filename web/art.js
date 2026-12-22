@@ -269,7 +269,7 @@ window.GLArt = (function () {
       wrap(g, p.blurb, W - pad * 2, 3).forEach(function (row, i) { ink(g, row, pad, base + 120 * u + i * 44 * u, bf, '#ffffffe6'); });
     }
     g.fillStyle = '#ffffff33'; g.fillRect(pad, H - 118 * u, W - pad * 2, Math.max(1, u));
-    var who = p.name + ' · ' + p.brokerage;
+    var who = [p.name, p.brokerage].filter(Boolean).join(' · ');
     g.font = serif(32 * u);
     var phoneW = g.measureText(p.phone).width;
     ink(g, p.phone, W - pad, H - 68 * u, serif(32 * u), '#fff', 'right');

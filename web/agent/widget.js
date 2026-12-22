@@ -214,6 +214,8 @@ function message(item) {
     const pic = el('img', 'gla-art');
     pic.src = item.image;
     pic.alt = item.text;
+    // a picture has no height until it loads, so the chat is brought down to it then
+    pic.onload = () => { log.scrollTop = log.scrollHeight; };
     box.appendChild(pic);
   }
   if (item.download?.url.startsWith('blob:')) {
