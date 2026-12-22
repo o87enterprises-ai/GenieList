@@ -100,7 +100,7 @@ export const ACTIONS = [
     { subject: str('The id of what the ad is about, from the records', 64), look: one('The design', LOOKS), format: one('square and tall are posts, story is full screen, flyer is a PDF', FORMATS) },
     (a, l) => `Download the ${a.look} ${a.format} ad about ${q(l, 'subject', a)} to this device's downloads. It counts against your ad allowance.`, ['use:ads']),
 
-  A('write_post', 'posts', 'change', 'Write a new social post yourself about their home or business, using only facts from this chat and their records. Put the whole finished post in words.',
+  A('write_post', 'posts', 'change', 'Write a new social post yourself about their home or business, using only facts from this chat and their records: never claim a condition, upgrade, view, rarity or urgency that nobody stated. Put the whole finished post in words.',
     { words: str('The finished post: an opening line that earns attention, the facts, what to do next, a few hashtags', 1500), network: one('Where it is for', NETWORKS, false) },
     (a) => `Show the ${a.network ? a.network + ' ' : ''}post I wrote. It counts against your post allowance.`, ['use:post']),
   A('show_post_plan', 'posts', 'read', 'Show when to post next and the coming posts', {}, () => 'Show your posting plan'),
