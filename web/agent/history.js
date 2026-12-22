@@ -29,7 +29,8 @@ const KNOWN = { waiting: 0, interrupted: 1, cancelled: 2, done: 3, failed: 3, ru
 
 export const save = (userId, store, items) => {
   const kept = new Map(load(userId, store).flatMap((i) => (i.action ? [[i.id, i.action]] : [])));
-  const merged = items.slice(-KEEP).map((i) => {
+  // pictures are big and their download links die with the page, so neither is kept
+  const merged = items.slice(-KEEP).map(({ image, download, ...i }) => {
     const other = kept.get(i.id);
     return i.action && other && KNOWN[other.state] > KNOWN[i.action.state] ? { ...i, action: other } : i;
   });
@@ -85,6 +86,6 @@ export const turns = (items) => items.filter((i) => !i.private).slice(-6).map(({
 export const settle = (items, id, done, resultId) => {
   const card = items.find((i) => i.id === id);
   const hidden = card?.private || card?.action?.approval === 'read';
-  const result = { id: resultId, me: false, text: done.text, href: done.href, hrefLabel: done.hrefLabel, private: hidden || undefined };
+  const result = { id: resultId, me: false, text: done.text, href: done.href, hrefLabel: done.hrefLabel, image: done.image, download: done.download, private: hidden || undefined };
   return [...move(items, id, done.failed ? 'failed' : 'done'), result];
 };

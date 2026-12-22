@@ -122,6 +122,17 @@ const RUN = {
     return { text: listed(w.GLStudio.subjects().map((s) => `${s.label} (${s.looks.join(', ')})`), 'Make a page first: ads use its details and photos.') };
   },
   async open_ads(w) { w.GLApp.open('Ads'); return { text: 'Here are your ads.' }; },
+  async make_ad(w, a, api, files) {
+    const pictures = (files || []).filter((f) => /^image\//.test(f.type));
+    const file = pictures.find((f) => f.name === a.photo) || pictures.find((f) => !/plan/i.test(f.name)) || pictures[0];
+    if (!file) return fail('Attach a photo of the home with your message, then ask me again.');
+    const made = await w.GLAds.homeAd(file, a, a.format || 'square'); // drawn first, so a failed drawing is not counted
+    return metered(w, 'ads', 'agent:' + a.address, () => ({
+      text: 'Here is your ad.',
+      image: made.canvas.toDataURL('image/jpeg', 0.8),
+      download: { url: w.URL.createObjectURL(made.blob), name: made.name },
+    }));
+  },
   async download_ad(w, a) {
     const s = w.GLStudio.subjects().find((x) => x.id === a.subject);
     if (!s) return fail('Make a page first: ads use its details and photos.');
@@ -248,9 +259,9 @@ async function checkout(w, plan) {
   return { text: 'Opening Stripe. Finish there.', href: d.url, hrefLabel: 'Open Stripe', leave: d.url };
 }
 
-export async function execute(name, args, w, api) {
+export async function execute(name, args, w, api, files) {
   if (!ACTIONS.some((x) => x.name === name) || !Object.hasOwn(RUN, name)) throw new Error(`Unknown action: ${name}`);
-  return RUN[name](w, args, api);
+  return RUN[name](w, args, api, files);
 }
 
 /** The person's records, for the model to pick ids from and for cards to name them. No contacts or messages. */

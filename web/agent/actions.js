@@ -87,6 +87,11 @@ export const ACTIONS = [
 
   A('list_ad_subjects', 'ads', 'read', 'Show what ads can be made about', {}, () => 'Show what your ads can be about'),
   A('open_ads', 'ads', 'handoff', 'Open the Ads screen to see the ads and agree colours', {}, () => 'Open the Ads screen', ['ls:gl_demo_adlooks']),
+  A('make_ad', 'ads', 'change', 'Make a new ad picture from the photo of a home they attached, and show it. Use this when they ask for an ad. Needs the price and size facts: ask if one is missing.',
+    { address: str('Street address', 80), city: str('City', 60), state: str('State, 2 letters', 2), zip: opt('ZIP', 10), price: str('Price in dollars', 12), beds: str('Bedrooms', 4), baths: str('Bathrooms', 4), sqft: str('Square feet', 8),
+      brokerage: opt('Their brokerage', 60), photo: opt('File name of the attached photo of the home, not the floor plan', 100), format: one('square unless they say otherwise', FORMATS, false),
+      palette: one('Colours, if they ask for some', PALETTES.showcase, false) },
+    (a) => `Make a ${a.format || 'square'} ad for ${a.address}, $${Number(a.price).toLocaleString('en-US')}. It counts against your ad allowance.`, ['use:ads']),
   A('download_ad', 'ads', 'final', 'Download one finished ad picture or flyer. It counts against the plan.',
     { subject: str('The id of what the ad is about, from the records', 64), look: one('The design', LOOKS), format: one('square and tall are posts, story is full screen, flyer is a PDF', FORMATS) },
     (a, l) => `Download the ${a.look} ${a.format} ad about ${q(l, 'subject', a)} to this device's downloads. It counts against your ad allowance.`, ['use:ads']),

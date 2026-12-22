@@ -88,3 +88,43 @@ test('a post the agent wrote is shown once the plan allows it', async () => {
   assert.ok(no.failed);
   assert.doesNotMatch(no.text, /Oak/);
 });
+
+/* ---------------- an ad from the attached photo ---------------- */
+const facts = { address: '12 Oak St', city: 'King City', state: 'OR', price: '149900', beds: '1', baths: '1', sqft: '771' };
+const photo = (name) => ({ name, type: 'image/jpeg' });
+const adPage = (opts) => {
+  const w = page(opts);
+  w.GLAds.homeAd = async (file, a, format) => { w.did.push(`draw:${file.name}:${format}`); return { canvas: { toDataURL: () => 'data:image/jpeg;base64,xx' }, blob: 'b', name: 'ad.png' }; };
+  w.URL = { createObjectURL: () => 'blob:ad' };
+  return w;
+};
+
+test('an ad is made from the attached photo, not the floor plan, and shown', async () => {
+  const w = adPage();
+  const out = await execute('make_ad', facts, w, undefined, [photo('floor-plan.jpg'), photo('front.jpg')]);
+  assert.ok(w.did.includes('draw:front.jpg:square'));
+  assert.equal(out.image, 'data:image/jpeg;base64,xx');
+  assert.deepEqual(out.download, { url: 'blob:ad', name: 'ad.png' });
+  const named = adPage();
+  await execute('make_ad', { ...facts, photo: 'floor-plan.jpg', format: 'tall' }, named, undefined, [photo('floor-plan.jpg'), photo('front.jpg')]);
+  assert.ok(named.did.includes('draw:floor-plan.jpg:tall'));
+});
+
+test('no photo, or no allowance, means no ad', async () => {
+  const none = await execute('make_ad', facts, adPage(), undefined, []);
+  assert.ok(none.failed);
+  assert.match(none.text, /photo/i);
+  const no = await execute('make_ad', facts, adPage({ allowed: false }), undefined, [photo('front.jpg')]);
+  assert.ok(no.failed && !no.image && !no.download);
+});
+
+test('the picture is shown but never written to storage', async () => {
+  const { save, load, settle } = await import('../../web/agent/history.js');
+  const kept = {};
+  const store = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } };
+  const items = settle([{ id: 'c', me: false, text: 'card', action: { name: 'make_ad', approval: 'change', state: 'running' } }], 'c', { text: 'Here', image: 'data:x', download: { url: 'blob:ad', name: 'ad.png' } }, 'r');
+  assert.equal(items[1].image, 'data:x');
+  save('u', store, items);
+  assert.equal(load('u', store)[1].image, undefined);
+  assert.equal(load('u', store)[1].download, undefined);
+});

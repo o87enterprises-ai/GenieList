@@ -16,6 +16,7 @@
 .gla-msg.me{align-self:flex-end;background:#8f6df055}
 .gla-msg p{margin:0;white-space:pre-wrap}
 .gla-msg small{display:block;margin-top:4px;opacity:.65}
+.gla-art{display:block;max-width:100%;margin:8px 0 4px;border-radius:10px}
 .gla-card{border:1px solid #8f6df0;background:none}
 .gla-card.final{border-width:2px}
 .gla-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px}

@@ -28,6 +28,27 @@ window.GLAds = (function () {
     });
   }
 
+  // an ad straight from one photo and the facts, for someone with no page yet (the assistant)
+  function homeAd(file, facts, format) {
+    var fmt = GLArt.formats.filter(function (f) { return f[0] === format; })[0];
+    var mine = studio.read('gl_demo_agent', {});
+    return studio.tools().then(GLArt.ready).then(function () { return createImageBitmap(file); }).then(function (bmp) {
+      var home = Object.assign({}, facts, { brokerage: facts.brokerage || mine.brokerage || '' });
+      home.word = window.bigWord(home.address);
+      var colours = facts.palette || GLPalettes.chosen('showcase') || varied(home.brokerage + home.address);
+      var canvas = GLArt.draw('showcase', fmt, { house: GLArt.house(bmp), home: home }, colours), flyer = format === 'flyer';
+      var name = studio.slug(home.address) + '-' + format + (flyer ? '.pdf' : '.png');
+      var made = flyer ? GLPdf.jpeg(canvas).then(function (j) { return GLPdf.make([{ jpeg: j, w: canvas.width, h: canvas.height }], 612, 792); }) : studio.png(canvas);
+      return made.then(function (blob) { return { blob: blob, name: name, canvas: canvas }; });
+    });
+  }
+  // so that not everyone's listing comes out in the same colours
+  function varied(text) {
+    var n = 0;
+    for (var i = 0; i < text.length; i++) n = (n * 31 + text.charCodeAt(i)) >>> 0;
+    return ['pearl', 'sand', 'sage'][n % 3];
+  }
+
   function show() {
     var s = list[pick], mine = ++run;
     if (s.looks.indexOf(look) < 0) look = s.looks[0];
@@ -88,5 +109,5 @@ window.GLAds = (function () {
   }
   $('adColours').onclick = colours;
 
-  return { open: open, agreed: agreed, make: make };
+  return { open: open, agreed: agreed, make: make, homeAd: homeAd };
 })();

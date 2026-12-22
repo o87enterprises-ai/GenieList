@@ -23,6 +23,7 @@ const session = {
 let uid = null;
 let items = [];
 let files = [];
+let attachedLast = []; // the files of the last message that had any, for the card it led to
 let status = null; // null = not known yet; { on, has }
 let notice = '';
 let busy = false;
@@ -209,6 +210,18 @@ function message(item) {
     go.rel = 'noopener noreferrer';
     box.appendChild(go);
   }
+  if (item.image?.startsWith('data:image/')) {
+    const pic = el('img', 'gla-art');
+    pic.src = item.image;
+    pic.alt = item.text;
+    box.appendChild(pic);
+  }
+  if (item.download?.url.startsWith('blob:')) {
+    const save = el('a', '', 'Download');
+    save.href = item.download.url;
+    save.download = item.download.name;
+    box.appendChild(save);
+  }
   if (!a) return box;
   if (a.state !== 'waiting') box.appendChild(el('small', '', STATES[a.state]));
   else {
@@ -303,6 +316,7 @@ async function send() {
       private: args.leadId ? true : undefined, // names a stranger typed stay out of later prompts
     };
   }
+  if (attached.length) attachedLast = attached;
   input.value = '';
   files = files.filter((f) => !attached.includes(f));
   commit([...items, mine, answer]);
@@ -335,7 +349,7 @@ async function run(id) {
   const { name, args } = card.action;
   let done;
   try {
-    done = await execute(name, args, window, api);
+    done = await execute(name, args, window, api, attachedLast);
   } catch (e) {
     done = { text: e.message || "That didn't work. Try again.", failed: true };
   }
@@ -352,7 +366,7 @@ async function watch() {
   uid = now;
   status = null;
   adding = false;
-  files = [];
+  files = attachedLast = [];
   notice = '';
   input.value = keyInput.value = '';
   items = now ? load(now, store) : [];
