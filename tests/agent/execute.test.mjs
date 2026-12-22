@@ -164,3 +164,32 @@ test('a tour needs a floor plan and photos', async () => {
     assert.match(out.text, /floor plan|photo/i);
   }
 });
+
+/* ---------------- the assistant ---------------- */
+const house = (connected, over = {}) => {
+  const charged = [], removed = [];
+  const w = {
+    GLPages: { allow: async () => {}, status: async () => ({ connected }) },
+    GLSite: { make: async () => ({ url: 'https://x.test/ann/' }), remove: async (id) => { if (over.refuse) throw new Error('Wait half a minute.'); removed.push(id); return true; } },
+    GLUse: (feature, item, no, yes) => { charged.push(feature); yes(); },
+    GLApp: { open: () => {} },
+  };
+  return { w, charged, removed };
+};
+const ASK = { look: 'director', name: 'Ann', brokerage: 'Oak', phone: '555', line: 'Hi', towns: 'Elm' };
+const PHOTOS = [{ name: 'me.jpg', type: 'image/jpeg' }];
+
+test('a connected account is not charged a site use, others are', async () => {
+  const own = house(true);
+  assert.equal((await execute('make_site', ASK, own.w, null, PHOTOS)).failed, undefined);
+  assert.deepEqual(own.charged, []);
+  const ours = house(false);
+  await execute('make_site', ASK, ours.w, null, PHOTOS);
+  assert.deepEqual(ours.charged, ['site']);
+});
+
+test('a delete that fails is said, not reported as done', async () => {
+  const w = house(true, { refuse: true });
+  const r = await execute('delete_site', { siteId: 'id-1' }, w.w);
+  assert.deepEqual([r.failed, r.text], [true, 'Wait half a minute.']);
+});

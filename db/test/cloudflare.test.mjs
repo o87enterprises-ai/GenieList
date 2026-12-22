@@ -75,6 +75,14 @@ test('a paid page says where it moved', async () => {
   assert.equal((await anon(db, 'select public.public_site($1) as p', ['ann'])).p.url, 'https://ann.workers.dev/ann/');
 });
 
+test('a page saved after disconnecting is served by us again', async () => {
+  const { db, paid } = await fresh();
+  await add(db, paid, 'ann');
+  await db.query(`update public.sites set external_url = 'https://ann.workers.dev/ann/'`);
+  await as(db, 'authenticated', paid, () => db.query(`update public.sites set title = 'new'`));
+  assert.equal((await anon(db, 'select public.public_site($1) as p', ['ann'])).p.url, null);
+});
+
 test('browsers cannot read connections or states, or set where a page lives', async () => {
   const { db, paid } = await fresh();
   await add(db, paid, 'ann');

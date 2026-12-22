@@ -14,33 +14,82 @@ window.GLSite = (function () {
   var me = function () { return read('gl_demo_agent', {}); };
   var slugify = function (s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60); };
   var editing = null, look = '';
+  // whether pages publish to their own Cloudflare; asked each time the screen opens
+  var cloud = { on: false };
+
+  // Their own Cloudflare: how to connect, or where the pages are going.
+  function card() {
+    [].forEach.call(document.querySelectorAll('.cfHost'), function (box) {
+      box.textContent = ''; box.hidden = !cloud.on;
+      if (!cloud.on) return;
+      box.appendChild(el('h2', 'Host on my Cloudflare'));
+      var go = el('button', cloud.connected ? 'Disconnect' : 'Connect Cloudflare', cloud.connected ? 'link' : 'btn'); go.type = 'button';
+      if (cloud.connected) {
+        box.appendChild(el('p', 'Your pages publish to your Cloudflare account: ' + cloud.account + '.'));
+        if (cloud.url) { var a = el('a', cloud.url); a.href = cloud.url; a.target = '_blank'; a.rel = 'noopener'; box.appendChild(a); }
+        go.onclick = function () {
+          if (!confirm('Disconnect Cloudflare? Your pages stay up in your account, and GenieList can no longer change or remove them.')) return;
+          go.disabled = true;
+          GLPages.disconnect().then(function () { app.say('Disconnected.'); host(); }, function (e) { go.disabled = false; app.say(e.message, true); });
+        };
+      } else {
+        box.appendChild(el('p', 'Your website lives in your own free Cloudflare account, on every GenieList plan.'));
+        var steps = el('ol'), first = el('li'), join = el('a', 'Sign up at Cloudflare');
+        join.href = 'https://dash.cloudflare.com/sign-up'; join.target = '_blank'; join.rel = 'noopener';
+        first.appendChild(join); steps.appendChild(first);
+        steps.appendChild(el('li', 'Open their email and confirm your address.'));
+        steps.appendChild(el('li', 'Come back here and press Connect Cloudflare.'));
+        box.appendChild(steps);
+        box.appendChild(el('p', 'Cloudflare will ask you to let GenieList manage Workers in your account. GenieList only touches the one named genielist-site.'));
+        go.onclick = function () { go.disabled = true; GLPages.connect().catch(function (e) { go.disabled = false; app.say(e.message, true); }); };
+      }
+      box.appendChild(go);
+    });
+  }
+  function host() {
+    if (GL.demo) return;
+    GLPages.status().then(function (now) { cloud = now; card(); if (!$('vSite').hidden) rows(); }, function () { /* the pages still list */ });
+  }
 
   function list() {
     app.say(''); app.view('vSite');
-    var rows = sites(), ul = $('sites');
+    if (!sites().length) return looks();
+    rows(); host();
+  }
+  function rows() {
+    var ul = $('sites');
     ul.textContent = '';
-    if (!rows.length) return looks();
-    rows.forEach(function (s) {
+    sites().forEach(function (s) {
       var li = el('li'), name = el('div', s.title);
       var shown = GL.demo || s.online;
       name.appendChild(el('small', LOOKS[s.look][0] + (s.online ? ' · online' : ' · on this device')));
       li.appendChild(name);
-      var url = location.origin + '/s/' + s.slug;
+      var url = s.url || location.origin + '/s/' + s.slug;
       var copy = el('button', 'Copy link', 'link'); copy.type = 'button';
       copy.onclick = function () { navigator.clipboard.writeText(url).then(function () { app.say(GL.demo ? 'Link copied. In the demo it opens on this device only.' : 'Link copied.'); }, function () { app.say('Copy this link: ' + url); }); };
       var edit = el('button', 'Edit', 'link'); edit.type = 'button'; edit.onclick = function () { form(s.look, s); };
       var del = el('button', 'Delete', 'link'); del.type = 'button';
-      del.onclick = function () { if (!confirm('Delete the page "' + s.title + '"? This cannot be undone.')) return; remove(s.id).then(list, function (e) { app.say(e.message, true); }); };
-      var view = el('a', 'View', 'btn'); view.href = '/s/' + s.slug; view.target = '_blank';
+      del.onclick = function () {
+        var stays = s.url && !cloud.connected ? ' It stays live in your Cloudflare account until you remove it there.' : '';
+        if (!confirm('Delete the page "' + s.title + '"? This cannot be undone.' + stays)) return;
+        remove(s.id).then(list, function (e) { app.say(e.message, true); });
+      };
+      var view = el('a', 'View', 'btn'); view.href = url; view.target = '_blank';
       var up = el('button', 'Put online', 'btn'); up.type = 'button';
       up.onclick = function () { up.disabled = true; app.say('Putting your page online…'); online(s).then(function () { list(); app.say('Your page is online.'); }, function (e) { up.disabled = false; app.say(e.message, true); }); };
-      (shown ? [copy, edit, del, view] : [edit, del, up]).forEach(function (n) { li.appendChild(n); });
+      var move = shown && cloud.connected && !s.url && s.look !== 'showcase';
+      if (move) up.textContent = 'Move to my Cloudflare';
+      (shown ? [copy, edit, del, view].concat(move ? [up] : []) : [edit, del, up]).forEach(function (n) { li.appendChild(n); });
       ul.appendChild(li);
     });
   }
 
-  function mark(id, on) { keep(sites().map(function (x) { if (x.id === id) x.online = on; return x; })); }
-  function online(site) { return GL.demo ? Promise.resolve() : GLPages.put(site).then(function () { mark(site.id, true); }); }
+  function mark(id, url) { keep(sites().map(function (x) { if (x.id === id) { x.online = true; x.url = url; } return x; })); }
+  // several at once are published once; url is set for pages on their own Cloudflare
+  function online(list) {
+    if (GL.demo) return Promise.resolve();
+    return GLPages.putAll([].concat(list)).then(function (where) { [].concat(list).forEach(function (s) { s.url = where[s.id]; mark(s.id, s.url); }); });
+  }
   // Takes the page off the web first, so a failure never leaves a public page the agent can no longer see.
   function remove(id) {
     var site = sites().filter(function (x) { return x.id === id; })[0];
@@ -70,15 +119,15 @@ window.GLSite = (function () {
     localStorage.setItem('gl_demo_agent', JSON.stringify(agent));
     keep(list);
     // pages already online show the new words too
-    list.filter(function (x) { return x.online && (x.id === id || (!home && x.look !== 'showcase')); })
-      .forEach(function (x) { online(x).catch(function (e) { app.say(e.message, true); }); });
+    var live = list.filter(function (x) { return x.online && (x.id === id || (!home && x.look !== 'showcase')); });
+    if (live.length) online(live).catch(function (e) { app.say(e.message, true); });
     return changed;
   }
   // a new page with details already filled in; they add the photo and press Publish, which checks the plan
-  function start(key, values) { return allow().then(function () { form(key, null, values); }); }
+  function start(key, values) { return allow(key).then(function () { form(key, null, values); }); }
 
-  var allow = function () { return GL.demo ? Promise.resolve() : GLPages.allow(); };
-  function looks() { app.say(''); app.view('vLook'); allow().catch(function (e) { app.say(e.message, true); }); }
+  var allow = function (key) { return GL.demo ? Promise.resolve() : GLPages.allow(key); };
+  function looks() { app.say(''); app.view('vLook'); host(); allow().catch(function (e) { app.say(e.message, true); }); }
   Object.keys(LOOKS).forEach(function (key) {
     var b = el('button', '', 'look ' + key); b.type = 'button';
     var art = el('img', '', 'art'); art.alt = ''; art.width = 600; art.height = 1200; art.loading = 'lazy';
@@ -141,7 +190,7 @@ window.GLSite = (function () {
   function save(key, v, file, editing) {
     var home = key === 'showcase', before = (editing && editing.home) || {}, agent = me(), site;
     GLLocal.persist();
-    return allow().then(function () {
+    return allow(key).then(function () {
       return file ? picture(file, home ? 1200 : 500, home ? 2400 : 1600) : (home ? before.frontRef : agent.portraitRef);
     }).then(function (photo) {
       if (!photo) throw new Error('Add a photo for this page.');
@@ -154,14 +203,20 @@ window.GLSite = (function () {
         palette: editing ? editing.palette : GLPalettes.chosen(key) };
       keep([site].concat(sites().filter(function (x) { return x.id !== id; })));
       return online(site);
-    }).then(function () { return { slug: site.slug, url: location.origin + '/s/' + site.slug }; });
+    }).then(function () { return { slug: site.slug, url: site.url || location.origin + '/s/' + site.slug }; });
   }
 
   $('siteForm').onsubmit = function (e) {
     e.preventDefault();
     var form = e.target;
     if (editing) return publish(e);
-    if (form.reportValidity()) GLUse('site', Date.now(), app.say, function () { publish({ preventDefault: function () {}, target: form }); });
+    if (!form.reportValidity()) return;
+    var make = function () { publish({ preventDefault: function () {}, target: form }); };
+    (GL.demo ? Promise.resolve({}) : GLPages.status()).then(function (now) {
+      // pages on their own Cloudflare do not use up the plan
+      if (now.connected && look !== 'showcase') make();
+      else GLUse('site', Date.now(), app.say, make);
+    }).catch(function (err) { app.say(err.message, true); });
   };
   $('newSite').onclick = looks;
   $('lookBack').onclick = function () { if (sites().length) list(); else app.home(); };

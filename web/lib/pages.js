@@ -1,8 +1,13 @@
 /* Puts a page made on the Site screen on the web, and takes it down. The page's data is built here from what the
-   agent typed (and, for one home, from their published tour); photos move from this device to public storage. */
+   agent typed (and, for one home, from their published tour). If they connected their own Cloudflare, the page is
+   published there and its photos go straight to it; otherwise the photos move to our public storage. */
 window.GLPages = (function () {
   var read = function (key, or) { try { return JSON.parse(localStorage.getItem(key)) || or; } catch (e) { return or; } };
   var mine = function (ref) { return GL.user().id + '/site-' + ref.replace('local:', '') + '.jpg'; };
+  var GONE = 'A photo for this page is not on this device. Press Edit and add it again.';
+  // Pages we host come with the paid plans; on their own Cloudflare they are free. The database enforces both.
+  var NEEDS_PLAN = 'Web pages come with a paid plan, or host them free on your own Cloudflare (Site screen).';
+  var SOON = 'Showcase pages on your own Cloudflare are coming soon. Director and Editorial work there now.';
 
   function data(site) {
     var me = read('gl_demo_agent', {});
@@ -37,42 +42,168 @@ window.GLPages = (function () {
     });
   }
 
+  function save(site, made) {
+    return GL.rest('sites?on_conflict=id', {
+      method: 'POST',
+      headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: { id: site.id, slug: site.slug, look: site.look, palette: site.palette || null, title: String(site.title).slice(0, 200), data: made, updated_at: new Date().toISOString() },
+    });
+  }
+  var remove = function (id) { return GL.rest('sites?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }); };
+
   // Each device photo is uploaded once; the address is remembered so an edit does not upload it again.
   function uploaded(value) {
     var urls = read('gl_site_urls', {});
     return GLLocal.refs(value).reduce(function (chain, ref) {
       if (urls[ref]) return chain;
       return chain.then(function () { return GLLocal.photo(ref); }).then(function (ph) {
-        if (!ph) throw new Error('A photo for this page is not on this device. Press Edit and add it again.');
+        if (!ph) throw new Error(GONE);
         return GL.upload(mine(ref), ph.blob).then(function (url) { urls[ref] = url; localStorage.setItem('gl_site_urls', JSON.stringify(urls)); });
       });
     }, Promise.resolve()).then(function () { return GLLocal.map(value, function (s) { return urls[s] || s; }); });
   }
+  var ours = function (site) { return data(site).then(uploaded).then(function (made) { return save(site, made); }); };
 
-  // Pages come with the paid plans. The database enforces it; asking first gives a plain reason before any upload.
-  var NEEDS_PLAN = 'Web pages come with a paid plan. Choose one in Settings, then try again.';
-  function allow() {
-    return GL.rpc('can_publish_pages').then(function (ok) { if (ok !== true) throw new Error(NEEDS_PLAN); });
+  /* ---------------- their own Cloudflare ---------------- */
+  function cf(path, method, body) {
+    return GL.token().then(function (t) {
+      var headers = { authorization: 'Bearer ' + t };
+      if (body) headers['content-type'] = 'application/json';
+      return fetch('/api/cf/' + path, { method: method || 'GET', headers: headers, body: body && JSON.stringify(body) });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (b) { return { status: r.status, body: b }; });
+    });
+  }
+  // A failed answer must not read as "not connected": the photos would then go to our storage.
+  function status() {
+    if (window.GL.demo) return Promise.resolve({ on: false });
+    return cf('status').then(function (r) {
+      if (r.status !== 200) throw new Error(r.body.error || 'Your account could not be reached. Try again.');
+      return r.body;
+    });
   }
 
-  function put(site) {
-    return allow().then(function () { return data(site); }).then(uploaded).then(function (made) {
-      return GL.rest('sites?on_conflict=id', {
-        method: 'POST',
-        headers: { prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: { id: site.id, slug: site.slug, look: site.look, palette: site.palette || null, title: String(site.title).slice(0, 200), data: made, updated_at: new Date().toISOString() },
+  function base64(blob) {
+    return blob.arrayBuffer().then(function (buffer) {
+      var bytes = new Uint8Array(buffer), s = '';
+      for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return btoa(s);
+    });
+  }
+  // The photo for an id, from this device, or an error naming the page that needs it.
+  function add(photos, id) {
+    return GLLocal.photo('local:' + id).then(function (ph) {
+      if (ph) return base64(ph.blob).then(function (s) { photos[id] = s; });
+      return GL.rest('sites?select=title,data').then(function (rows) {
+        var page = rows.filter(function (r) { return JSON.stringify(r.data).indexOf(id) >= 0; })[0];
+        throw new Error(page ? 'Add the photo for "' + page.title + '" again: it is not on this device.' : GONE);
+      });
+    });
+  }
+  var each = function (list, work) { return list.reduce(function (chain, x) { return chain.then(function () { return work(x); }); }, Promise.resolve()); };
+
+  // One publish at a time: two at once would spend the same sign-in token twice.
+  var queue = Promise.resolve();
+  function publish(ids) {
+    var run = function () {
+      var photos = {}, name, waited = false, asked = 0;
+      var send = function () {
+        return cf('publish', 'POST', { photos: photos, subdomain: name }).then(function (r) {
+          if (r.status === 200) return r.body.url;
+          if (r.body.missing && asked++ < 2) return each(r.body.missing, function (id) { return add(photos, id); }).then(send);
+          if (r.body.retryAfter && !waited) {
+            waited = true;
+            return new Promise(function (done) { setTimeout(done, r.body.retryAfter * 1000); }).then(send);
+          }
+          if (r.body.needSubdomain) {
+            name = window.prompt(r.body.error + '\nChoose your web address name (small letters, numbers, dashes):', name || '');
+            if (name) return send();
+          }
+          throw new Error(r.body.error || 'Publishing did not work. Try again.');
+        });
+      };
+      return each(ids, function (id) { return add(photos, id); }).then(send);
+    };
+    var result = queue.then(run, run);
+    queue = result.catch(function () {});
+    return result;
+  }
+
+  // Saves the rows with /p/ photo addresses and publishes once. If that fails, our copy is put back as it was.
+  function hosted(sites) {
+    var ids = [], changed = [];
+    return GL.rest('sites?select=id,slug,look,palette,title,data').then(function (before) {
+      return each(sites, function (site) {
+        return data(site).then(function (made) {
+          var out = GLLocal.map(made, function (s) {
+            if (s.indexOf('local:') !== 0) return s;
+            var id = s.slice(6);
+            if (ids.indexOf(id) < 0) ids.push(id);
+            return '/p/' + id + '.jpg';
+          });
+          return save(site, out).then(function () { changed.push(site.id); });
+        });
+      }).then(function () { return publish(ids); }).catch(function (error) {
+        return each(changed, function (id) {
+          var old = before.filter(function (r) { return r.id === id; })[0];
+          return (old ? save(old, old.data) : remove(id)).catch(function () {});
+        }).then(function () { throw error; });
       });
     });
   }
 
-  // `spare` is the page's device photo, removed from public storage too when no other page uses it.
+  function allow(look) {
+    return GL.rpc('can_save_pages').then(function (ok) {
+      if (ok !== true) throw new Error(NEEDS_PLAN);
+      if (look !== 'showcase') return;
+      return GL.rpc('can_publish_pages').then(function (paid) { if (paid !== true) throw new Error(SOON); });
+    });
+  }
+
+  // Puts several pages online at once. Gives {id: address} for the ones now on their own Cloudflare.
+  function putAll(sites) {
+    var where = {};
+    return status().then(function (cloud) {
+      var own = cloud.connected ? sites.filter(function (s) { return s.look !== 'showcase'; }) : [];
+      var rest = sites.filter(function (s) { return own.indexOf(s) < 0; });
+      return each(rest, function (site) {
+        // we host these: paid plans only, asked before any upload so the reason is plain
+        return GL.rpc('can_publish_pages').then(function (paid) {
+          if (paid !== true) throw new Error(site.look === 'showcase' && cloud.connected ? SOON : NEEDS_PLAN);
+          return ours(site);
+        });
+      }).then(function () {
+        if (!own.length) return where;
+        return hosted(own).then(function (url) {
+          own.forEach(function (s) { where[s.id] = url + '/' + s.slug + '/'; });
+          return where;
+        });
+      });
+    });
+  }
+  var put = function (site) { return putAll([site]).then(function (where) { return where[site.id]; }); };
+
+  // `spare` is the page's device photo, removed from our storage too when no other page uses it.
   function drop(id, spare) {
-    return GL.rest('sites?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }).then(function () {
+    return remove(id).then(status).then(function (cloud) {
+      // their site is rebuilt without it; if that fails the page is still listed here to delete again
+      return cloud.connected ? publish([]) : null;
+    }).then(function () {
       var urls = read('gl_site_urls', {});
       if (!spare || !urls[spare]) return;
       return GL.removeUpload(mine(spare)).then(function () { delete urls[spare]; localStorage.setItem('gl_site_urls', JSON.stringify(urls)); }, function () {});
     });
   }
 
-  return { put: put, drop: drop, allow: allow };
+  function connect() {
+    return cf('start', 'POST').then(function (r) {
+      if (!r.body.url) throw new Error(r.body.error || 'That did not work. Try again.');
+      location.href = r.body.url;
+    });
+  }
+  function disconnect() {
+    return cf('disconnect', 'POST').then(function (r) { if (r.status !== 200) throw new Error(r.body.error || 'That did not work. Try again.'); });
+  }
+
+  return { put: put, putAll: putAll, drop: drop, allow: allow, status: status, connect: connect, disconnect: disconnect };
 })();

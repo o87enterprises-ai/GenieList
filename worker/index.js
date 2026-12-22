@@ -24,7 +24,7 @@ async function publicPage(url, env) {
   if (!r.ok) return json({ error: 'unavailable' }, 502);
   const site = await r.json();
   if (!site) return json({ error: 'not_found' }, 404);
-  return json(m[3] ? site.data : { look: site.look, palette: site.palette, title: site.title });
+  return json(m[3] ? site.data : { look: site.look, palette: site.palette, title: site.title, url: site.url });
 }
 
 export default {

@@ -76,6 +76,8 @@ export const ACTIONS = [
     { look: one('The design', LOOKS), name: str('The agent name from their message', 60), brokerage: str('Brokerage from their message', 60), phone: str('Phone from their message', 30),
       line: str('One-line slogan: theirs, or write one from stated facts', 48), ...Object.fromEntries(Object.entries(siteFields()).filter(([k]) => !['name', 'brokerage', 'phone', 'line'].includes(k))), photo: opt('File name of the attached photo', 100) },
     (a) => `Publish a public ${a.look} page${a.address ? ` for ${a.address}` : a.name ? ` for ${a.name}` : ''}, using your attached photo${fields(a, SITE_FIELDS) ? ` and: ${fields(a, SITE_FIELDS)}` : ''}. Anyone with the link can see it.`, ['use:site']),
+  A('connect_cloudflare', 'sites', 'handoff', 'Open the Site screen, where they can host their pages free on their own Cloudflare account. They press Connect themselves.', {},
+    () => 'Open the Site screen to connect Cloudflare'),
   A('update_site', 'sites', 'change', 'Change words or details on a page they already made', { siteId, ...siteFields() },
     (a, l) => `On page ${q(l, 'siteId', a)}, set: ${fields(a, SITE_FIELDS)}${sharedBy(l, a) ? '. This also changes your details on your other pages, ads and posts.' : ''}`, ['ls:gl_demo_sites', 'ls:gl_demo_agent']),
   A('delete_site', 'sites', 'final', 'Delete a page', { siteId },

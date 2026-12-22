@@ -46,6 +46,17 @@ $$;
 revoke all on function public.cf_connected(uuid), public.can_save_pages() from public, anon, authenticated;
 grant execute on function public.can_save_pages() to authenticated;
 
+-- A page saved while not connected is ours to serve again, so it stops pointing at the old address.
+create function public.sites_back_home() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.external_url is not distinct from old.external_url and not public.cf_connected(new.owner_id) then
+    new.external_url := null;
+  end if;
+  return new;
+end $$;
+create trigger sites_back_home before update on public.sites for each row execute function public.sites_back_home();
+
 drop policy sites_insert on public.sites;
 drop policy sites_update on public.sites;
 create policy sites_insert on public.sites for insert to authenticated with check (owner_id = auth.uid() and public.can_save_pages());

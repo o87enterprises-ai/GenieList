@@ -104,12 +104,15 @@ const RUN = {
       v.tour = match.slug;
     }
     try {
-      await w.GLPages.allow(); // before counting it, so a free account is not charged for a refusal
-      return await metered(w, 'site', 'agent:' + (a.address || a.name), async () => {
+      await w.GLPages.allow(a.look); // before counting it, so a free account is not charged for a refusal
+      const work = async () => {
         const made = await w.GLSite.make(a.look, v, file, null);
         w.GLApp.open('Site');
         return { text: `Your page is online: ${made.url}` };
-      });
+      };
+      // pages on their own Cloudflare do not use up the plan
+      if (!home && (await w.GLPages.status()).connected) return await work();
+      return await metered(w, 'site', 'agent:' + (a.address || a.name), work);
     } catch (e) { return fail(e.message); }
   },
   async update_site(w, args) {
@@ -123,8 +126,14 @@ const RUN = {
     if (!changed.length) return fail(`That page has no ${skipped.join(', ')}.`);
     return { text: `Changed ${changed.join(', ')}.${skipped.length ? ` This page has no ${skipped.join(', ')}.` : ''}` };
   },
+  async connect_cloudflare(w) {
+    w.GLApp.open('Site');
+    return { text: 'On the Site screen, press Connect Cloudflare. Cloudflare asks you to sign in and allow it.' };
+  },
   async delete_site(w, a) {
-    if (!w.GLSite.remove(a.siteId)) return fail('That page is gone already.');
+    try {
+      if (!(await w.GLSite.remove(a.siteId))) return fail('That page is gone already.');
+    } catch (e) { return fail(e.message); }
     w.GLApp.open('Site');
     return { text: 'Page deleted.' };
   },

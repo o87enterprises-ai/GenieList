@@ -118,7 +118,9 @@ test('an unverified email is said plainly', async () => {
 test('a second publish within 30 seconds is refused', async () => {
   const w = await ready();
   await w.publish();
-  assert.equal((await w.publish()).status, 429);
+  const r = await w.publish();
+  assert.equal(r.status, 429);
+  assert.ok(r.body.retryAfter > 0 && r.body.retryAfter <= 30);
 });
 
 test('odd photo ids and files that are not pictures are refused', async () => {

@@ -155,7 +155,8 @@ async function publish(request, env, f, user) {
 
   const c = await connection(env, f, user.id);
   if (!c?.refresh_token) return reconnect();
-  if (c.last_publish_at && Date.now() - Date.parse(c.last_publish_at) < 30_000) return json({ error: 'Just published. Wait half a minute and try again.' }, 429);
+  const wait = c.last_publish_at ? Math.ceil((Date.parse(c.last_publish_at) + 30_000 - Date.now()) / 1000) : 0;
+  if (wait > 0) return json({ error: 'Just published. Wait half a minute and try again.', retryAfter: wait }, 429);
 
   const rows = await db(env, f, `sites?owner_id=eq.${encodeURIComponent(user.id)}&select=id,slug,look,palette,title,data&order=updated_at.desc`);
   const pages = rows.filter((p) => p.look !== 'showcase');
