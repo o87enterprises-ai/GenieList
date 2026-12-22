@@ -139,6 +139,9 @@ const RUN = {
     if (next) rows.unshift(`Best time to post next: ${when(next.when)} ${clock(next.when.getHours())} on ${next.names.join(', ')}.`);
     return { text: rows.join('\n') };
   },
+  async write_post(w, a) {
+    return metered(w, 'post', 'agent:' + a.words, () => ({ text: a.words }));
+  },
   async get_post_words(w, a) {
     const p = post(w, a.postKey);
     if (!p) return fail('That post is no longer in the plan.');

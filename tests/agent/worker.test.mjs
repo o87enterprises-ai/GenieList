@@ -187,3 +187,32 @@ test('a key stored before several were allowed still works', async () => {
   assert.equal((await w.call('key')).body.count, 1);
   assert.equal((await w.call('chat', 'POST', { message: 'show my leads' })).body.name, 'list_leads');
 });
+
+/* ---------------- the agent writes things itself ---------------- */
+const chat = async (groq, message, history = []) => {
+  const w = world({ groq });
+  await w.call('key', 'POST', { key: KEY });
+  return { w, out: (await w.call('chat', 'POST', { message, history, records: {} })).body };
+};
+
+test('a post the model wrote is offered on a card', async () => {
+  const words = 'Just listed: 12 Oak St.\n\nCome see it. #JustListed';
+  const { w, out } = await chat([tool('write_post', { words, network: 'facebook' })], 'Write me a Facebook post for 12 Oak St');
+  assert.deepEqual(out, { kind: 'action', name: 'write_post', args: { words, network: 'facebook' } });
+  assert.doesNotMatch(w.sent[0].body.messages[0].content, /do not write them yourself/);
+});
+
+test('a tool call written out as text is never shown to the person', async () => {
+  for (const content of ['[tool calls: choose_area]', '[tool_calls: list_leads]', 'choose_area']) {
+    const { out } = await chat([{ content }], 'Square.');
+    assert.equal(out.kind, 'say');
+    assert.doesNotMatch(out.text, /tool|choose_area|list_leads/, content);
+  }
+});
+
+test('a short answer stays with the subject of the last question', async () => {
+  const history = [{ me: true, text: 'Make me an ad for this listing.' }, { me: false, text: 'Which format?' }];
+  const { w, out } = await chat([{ content: '[tool calls: choose_area]' }, tool('list_ad_subjects', {})], 'Square.', history);
+  assert.equal(out.name, 'list_ad_subjects');
+  assert.ok(w.sent[1].body.tools.some((t) => t.function.name === 'download_ad'));
+});

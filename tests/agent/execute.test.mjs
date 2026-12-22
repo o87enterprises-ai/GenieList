@@ -78,3 +78,13 @@ test('every action can be run', async () => {
     try { await execute(a.name, {}, {}, async () => ({})); } catch (e) { if (/Unknown action/.test(e.message)) throw e; }
   }, a.name);
 });
+
+test('a post the agent wrote is shown once the plan allows it', async () => {
+  const words = 'Just listed: 12 Oak St.';
+  const yes = page();
+  assert.equal((await execute('write_post', { words }, yes)).text, words);
+  assert.match(yes.did[0], /^use:post:agent:/);
+  const no = await execute('write_post', { words }, page({ allowed: false }));
+  assert.ok(no.failed);
+  assert.doesNotMatch(no.text, /Oak/);
+});
