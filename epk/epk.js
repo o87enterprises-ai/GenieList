@@ -336,113 +336,39 @@
     loadTours().then(renderTours);
   }
 
-  /* Final listing examples (live scaled iframes) */
-  var examplesGrid = document.getElementById("listing-examples-grid");
+  /* Hero tiles: hover, focus or tap shows that tile's output */
+  var shot = document.getElementById("tile-shot");
+  var tiles = document.querySelectorAll("[data-shot]");
 
-  function fitPreviews() {
-    document.querySelectorAll(".example-viewport").forEach(function (viewport) {
-      var frame = viewport.querySelector("iframe");
-      if (!frame) return;
-
-      var w = Number(frame.getAttribute("data-width")) || 1440;
-      var h = Number(frame.getAttribute("data-height")) || 900;
-      var cw = viewport.clientWidth;
-      var ch = viewport.clientHeight;
-
-      if (!cw || !ch) return;
-
-      var scale = Math.min(cw / w, ch / h);
-      var sw = w * scale;
-      var sh = h * scale;
-
-      frame.style.width = w + "px";
-      frame.style.height = h + "px";
-      frame.style.transform = "scale(" + scale + ")";
-      frame.style.left = (cw - sw) / 2 + "px";
-      frame.style.top = (ch - sh) / 2 + "px";
+  function showShot(tile) {
+    var label = tile.getAttribute("data-label");
+    shot.src = "assets/tiles/" + tile.getAttribute("data-shot") + ".jpg";
+    shot.alt = label;
+    document.getElementById("tile-label").textContent = label;
+    tiles.forEach(function (other) {
+      other.setAttribute("aria-pressed", String(other === tile));
     });
   }
 
-  function renderExamples(data) {
-    if (!examplesGrid) return;
-
-    var examples = (data && data.examples) || [];
-
-    if (!examples.length) {
-      examplesGrid.innerHTML =
-        '<p class="fine-print">Final listing examples could not be loaded.</p>';
-      return;
-    }
-
-    examplesGrid.innerHTML = examples
-      .map(function (ex) {
-        var cls =
-          "example-viewport example-viewport-" + escapeHtml(ex.id);
-
-        return (
-          '<figure class="example-card reveal is-in">' +
-            '<div class="' + cls + '">' +
-              '<iframe src="' + escapeHtml(ex.src) + '" ' +
-                'title="' + escapeHtml(ex.title) + '" ' +
-                'loading="lazy" ' +
-                'data-width="' + Number(ex.width) + '" ' +
-                'data-height="' + Number(ex.height) + '" ' +
-                (ex.scrollSelector
-                  ? 'data-scroll="' + escapeHtml(ex.scrollSelector) + '" '
-                  : "") +
-              "></iframe>" +
-            "</div>" +
-            '<figcaption class="example-meta">' +
-              '<span class="example-kicker">' +
-                escapeHtml(ex.kicker) +
-              "</span>" +
-              '<strong class="example-title">' +
-                escapeHtml(ex.title) +
-              "</strong>" +
-              '<span class="example-caption">' +
-                escapeHtml(ex.caption) +
-              "</span>" +
-            "</figcaption>" +
-          "</figure>"
-        );
-      })
-      .join("");
-
-    examplesGrid.querySelectorAll("iframe").forEach(function (frame) {
-      frame.addEventListener("load", function () {
-        fitPreviews();
-
-        var sel = frame.getAttribute("data-scroll");
-        if (sel) {
-          try {
-            var doc = frame.contentDocument;
-            var el = doc && doc.querySelector(sel);
-            if (el) el.scrollIntoView({ block: "start" });
-          } catch (error) {
-            /* ignore cross-origin or DOM access errors */
-          }
-        }
+  tiles.forEach(function (tile) {
+    ["pointerenter", "focus", "click"].forEach(function (type) {
+      tile.addEventListener(type, function () {
+        showShot(tile);
       });
     });
+  });
 
-    fitPreviews();
-    window.setTimeout(fitPreviews, 120);
-    window.setTimeout(fitPreviews, 600);
-  }
-
-  if (examplesGrid) {
-    fetch("assets/generated/examples.json", { cache: "no-cache" })
-      .then(function (response) {
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        return response.json();
-      })
-      .then(renderExamples)
-      .catch(function () {
-        renderExamples({ examples: [] });
+  /* New-feature tour: one panel at a time (#new-tour) */
+  var newTabs = document.querySelectorAll(".nt-tab");
+  newTabs.forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      newTabs.forEach(function (other) {
+        var on = other === tab;
+        other.setAttribute("aria-selected", String(on));
+        document.getElementById(other.getAttribute("aria-controls")).hidden = !on;
       });
-  }
-
-  window.addEventListener("resize", fitPreviews);
+    });
+  });
 
   /* Reveal on scroll */
   var revealItems = document.querySelectorAll(".reveal");

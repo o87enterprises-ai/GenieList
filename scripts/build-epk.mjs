@@ -48,11 +48,9 @@ for (const dir of [
 cpSync(src("epk"), out, { recursive: true });
 
 /* ------------------------------------------------------------------ */
-/* 2. Copy the real template (tour) and demo/sites listing pages        */
+/* 2. Copy the real template (tour). Never sites/ or demo/: real person's profile        */
 /* ------------------------------------------------------------------ */
 cpSync(src("template"), dst("template"), { recursive: true });
-cpSync(src("demo"), dst("demo"), { recursive: true });
-cpSync(src("sites"), dst("sites"), { recursive: true });
 
 /* ------------------------------------------------------------------ */
 /* 3. Optimize sample photos into samples/king-city/photos and assets   */
@@ -150,97 +148,6 @@ listing.disclaimer =
 writeFileSync(
   dst("template", "listing.json"),
   JSON.stringify(listing, null, 2)
-);
-
-/* ------------------------------------------------------------------ */
-/* 5. Final listing examples (real rendered HTML pages)                 */
-/* ------------------------------------------------------------------ */
-function pickSrc(candidates) {
-  for (const rel of candidates) {
-    const clean = rel.split("#")[0];
-    if (existsSync(src(...clean.split("/")))) return rel;
-  }
-  return "";
-}
-
-const desktopSrc =
-  process.env.EPK_DESKTOP_SRC ||
-  pickSrc([
-    "sites/editorial/index.html",
-    "demo/site.html",
-    "sites/director/index.html",
-    "sites/showcase/index.html",
-  ]);
-
-const roomSrc =
-  process.env.EPK_ROOM_SRC ||
-  (existsSync(src("demo", "view.html"))
-    ? "demo/view.html"
-    : desktopSrc
-      ? `${desktopSrc}#living`
-      : "");
-
-const examples = [];
-
-if (desktopSrc) {
-  examples.push({
-    id: "desktop",
-    src: desktopSrc,
-    width: 1440,
-    height: 900,
-    kicker: "CROWN · Desktop Listing",
-    title: "Editorial Hero",
-    caption:
-      "11490 SW Crown Dr #2 · King City, OR 97224 · $149,900 · 1 bed · 1 bath · 771 sq ft",
-    scrollSelector: "",
-  });
-}
-
-if (roomSrc) {
-  examples.push({
-    id: "room",
-    src: roomSrc,
-    width: 1440,
-    height: 900,
-    kicker: "Living Room · 18'9\" x 12'4\"",
-    title: "Room Spread",
-    caption:
-      "Editorial multi-photo spread with room dimensions and walkthrough flow.",
-    scrollSelector: roomSrc.includes("#") ? `#${roomSrc.split("#")[1]}` : "",
-  });
-}
-
-if (desktopSrc) {
-  examples.push({
-    id: "mobile",
-    src: desktopSrc,
-    width: 390,
-    height: 844,
-    kicker: "CROWN · Mobile Card",
-    title: "Mobile Listing Card",
-    caption:
-      "Shareable vertical layout for social, text, and mobile buyers.",
-    scrollSelector: "",
-  });
-}
-
-writeFileSync(
-  dst("assets", "generated", "examples.json"),
-  JSON.stringify(
-    {
-      property: {
-        brand: "SAMPLE REALTY",
-        headline: "CROWN",
-        address: "11490 SW Crown Dr #2",
-        city: "KING CITY, OR 97224",
-        price: "$149,900",
-        specs: "1 BED · 1 BATH · 771 SQ FT",
-      },
-      examples,
-    },
-    null,
-    2
-  )
 );
 
 /* ------------------------------------------------------------------ */
@@ -451,9 +358,6 @@ if (existsSync(socialSource)) {
 console.log(
   `EPK built → ${out}\n` +
     `  photos optimized: ${photoCount}\n` +
-    `  final examples:   ${examples.length} (${examples
-      .map((e) => `${e.id}:${e.src}`)
-      .join(", ") || "none"})\n` +
     `  tour:             template/?data=listing.json\n` +
     `  signup URL:       ${signupUrl}\n` +
     `  promo code:       ${promoCode}`
