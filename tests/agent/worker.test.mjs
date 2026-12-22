@@ -243,3 +243,23 @@ test('only pictures are sent on, five at most', async () => {
   assert.equal((await reads([], { plan: 'https://elsewhere.test/x.jpg' })).got.status, 400);
   assert.equal((await reads([], { photos: Array(6).fill(picture), rooms: ['Kitchen'] })).got.status, 400);
 });
+
+/* ---------------- what the model actually sends ---------------- */
+const adArgs = { address: '11490 SW Crown Dr #2', city: 'King City', state: 'or', price: '$149,900', beds: '1 bed', baths: '1 bath', sqft: '771 sq ft', format: 'Square' };
+
+test('units and capitals in what the model sends are understood', async () => {
+  const { out } = await chat([tool('make_ad', adArgs)], 'Make me an ad');
+  assert.equal(out.kind, 'action', out.text);
+  assert.deepEqual([out.args.state, out.args.price, out.args.beds, out.args.sqft, out.args.format], ['OR', '149900', '1', '771', 'square']);
+});
+
+test('a value that cannot be used is named, not just "say it another way"', async () => {
+  const { out } = await chat([tool('make_ad', { ...adArgs, price: 'call for price' })], 'Make me an ad');
+  assert.match(out.text, /price/);
+});
+
+test('the model is told the card is the go-ahead, and markdown stars are not shown', async () => {
+  const { w, out } = await chat([{ content: 'Which **size** do you want?' }], 'Make me an ad');
+  assert.match(w.sent[0].body.messages[0].content, /never ask whether to go ahead/i);
+  assert.equal(out.text, 'Which size do you want?');
+});

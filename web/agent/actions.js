@@ -51,7 +51,7 @@ export const ACTIONS = [
   A('list_tours', 'tours', 'read', 'Show their tours, with links to the live ones', {}, () => 'Show your tours'),
   A('make_tour', 'tours', 'change', 'Build a draft 3D tour from the floor plan and photos they attached. Use this whenever files are attached and they want a tour. It is saved as a draft, not published.',
     { plan: opt('File name of the floor plan, if it is not obvious', 100), address: opt('Street address', 80), city: opt('City', 60), state: opt('State, 2 letters', 2), zip: opt('ZIP', 10),
-      price: opt('Price in dollars', 12), beds: opt('Bedrooms', 4), baths: opt('Bathrooms', 4), sqft: opt('Square feet', 8) },
+      price: opt('Price in dollars', 20), beds: opt('Bedrooms', 20), baths: opt('Bathrooms', 20), sqft: opt('Square feet', 20) },
     (a) => `Build a draft tour${a.address ? ` of ${a.address}` : ''} from your attached floor plan and photos. Nothing is published.`, ['idb:put', 'idb:putPhoto']),
   A('create_tour', 'tours', 'handoff', 'Open the New tour screen, only when they have attached no files.', {},
     () => 'Open “New tour” so you can add the floor plan and photos', ['idb:put', 'idb:putPhoto']),
@@ -92,7 +92,7 @@ export const ACTIONS = [
   A('list_ad_subjects', 'ads', 'read', 'Show what ads can be made about', {}, () => 'Show what your ads can be about'),
   A('open_ads', 'ads', 'handoff', 'Open the Ads screen to see the ads and agree colours', {}, () => 'Open the Ads screen', ['ls:gl_demo_adlooks']),
   A('make_ad', 'ads', 'change', 'Make a new ad picture from the photo of a home they attached, and show it. Use this when they ask for an ad. Needs the price and size facts: ask if one is missing.',
-    { address: str('Street address', 80), city: str('City', 60), state: str('State, 2 letters', 2), zip: opt('ZIP', 10), price: str('Price in dollars', 12), beds: str('Bedrooms', 4), baths: str('Bathrooms', 4), sqft: str('Square feet', 8),
+    { address: str('Street address', 80), city: str('City', 60), state: str('State, 2 letters', 2), zip: opt('ZIP', 10), price: str('Price in dollars', 20), beds: str('Bedrooms', 20), baths: str('Bathrooms', 20), sqft: str('Square feet', 20),
       brokerage: opt('Their brokerage', 60), photo: opt('File name of the attached photo of the home, not the floor plan', 100), format: one('square unless they say otherwise', FORMATS, false),
       palette: one('Colours, if they ask for some', PALETTES.showcase, false) },
     (a) => `Make a ${a.format || 'square'} ad for ${a.address}, $${Number(a.price).toLocaleString('en-US')}. It counts against your ad allowance.`, ['use:ads']),
@@ -196,6 +196,8 @@ export const checkArgs = (a, raw) => {
       continue;
     }
     if (typeof v !== f.type) return `${name} should be a ${f.type}.`;
+    // "Square" is square
+    if (f.oneOf && typeof v === 'string') v = f.oneOf.find((o) => o === v.toLowerCase()) ?? v;
     if (typeof v === 'string') {
       if (f.max && v.length > f.max) return `${name} is longer than ${f.max} characters.`;
       if (f.oneOf && !f.oneOf.includes(v)) return `${name} should be one of: ${f.oneOf.join(', ')}.`;
@@ -204,7 +206,8 @@ export const checkArgs = (a, raw) => {
     }
     if (Object.hasOwn(NUMBERS, name)) {
       const [low, high, step] = NUMBERS[name];
-      const digits = v.replace(/[$,\s]/g, '');
+      // "771 sq ft" and "1 bed" are the numbers in them
+      const digits = v.replace(/\s*(sq\.? ?f(ee)?t|square feet|bed(room)?s?|bath(room)?s?|dollars)\.?\s*$/i, '').replace(/[$,\s]/g, '');
       const n = Number(digits);
       if (!/^\d+(\.\d+)?$/.test(digits) || n < low || n > high || n % step) return `${name} should be a number from ${low} to ${high}.`;
       v = String(n);

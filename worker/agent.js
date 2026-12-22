@@ -72,6 +72,8 @@ class BadKey extends Error {}
 
 const SYSTEM = [
   'You help a real estate agent use their GenieList account. Propose at most one action with a tool; they approve it before it runs.',
+  'The card shown to them is the confirmation: call the tool straight away and never ask whether to go ahead.',
+  'Write plain text, no markdown.',
   'If something needed is missing or unclear, ask one short question instead. Never guess or invent an id, address, price or fact.',
   'Never ask for or accept passwords, API keys or card numbers.',
   'When asked for a post, write it yourself with write_post: warm, specific, and only true to the facts you were given. Ads and postcards are made with their tools.',
@@ -148,7 +150,7 @@ function rotate(keys, f) {
 }
 
 const said = (content) => {
-  const text = String(content ?? '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim();
+  const text = String(content ?? '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/\*\*/g, '').trim();
   return text && !written(text) ? { kind: 'say', text: text.slice(0, 2000) } : AGAIN;
 };
 // the model sometimes types a tool call out as words: that is never shown
@@ -209,7 +211,7 @@ export async function propose({ keys, message, files, history, records, look }, 
   const action = ACTIONS.find((a) => a.name === c.name && a.area === area);
   if (!action) return AGAIN;
   const args = checkArgs(action, c.args);
-  if (typeof args === 'string') return AGAIN;
+  if (typeof args === 'string') return { kind: 'say', text: `I couldn't use that: ${args} Could you give it again?` };
   // every id must be a record of the right kind that the browser listed: a made-up one is refused
   for (const [field, value] of Object.entries(args)) {
     if (ID_KINDS[field] && !records[ID_KINDS[field]].some((r) => r.id === value)) return { kind: 'say', text: "I couldn't find that one in your account. Which one do you mean?" };
