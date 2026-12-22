@@ -13,6 +13,10 @@ for (const f of ['index.html', 'template.js', 'template.css', 'unit3d.js', 'furn
   cpSync(`template/${f}`, `${out}/template/${f}`, { recursive: true });
 }
 
+// ads, posts and postcards cut people out of photos with this
+mkdirSync(`/sites`, { recursive: true });
+cpSync('sites/cutout.js', `/sites/cutout.js`);
+
 if (demo) {
   mkdirSync(`${out}/demo/site`, { recursive: true });
   // the approved site designs; profile.json is a real person's sample and is never published
