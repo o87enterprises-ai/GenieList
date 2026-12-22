@@ -54,6 +54,7 @@ window.GL = (function () {
 
   return {
     fromLink: fromLink,
+    token: token,
     user: function () { var s = read(); return s && s.user; },
     signIn: function (email, password) { return call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: password } }).then(keep); },
     signUp: function (email, password) { return call('/auth/v1/signup', { method: 'POST', body: { email: email, password: password } }).then(keep); },

@@ -90,6 +90,7 @@
 
   function view(name) {
     ['vAuth', 'vHome', 'vTours', 'vNew', 'vSite', 'vLook', 'vSiteForm', 'vLeads', 'vCharts', 'vPerf', 'vAds', 'vPost', 'vMail', 'vSettings'].forEach(function (v) { $(v).hidden = v !== name; });
+    if (name === 'vSettings' && window.GLBilling) GLBilling($('plans'));
     var u = GL.user(); $('who').textContent = (u && u.email) || '';
     $('meBtn').hidden = !u; $('meBtn').textContent = u ? u.email.slice(0, 2).toUpperCase() : '';
     $('menu').hidden = !u || !pro();
@@ -295,5 +296,7 @@
     createTour(e.target);
   };
 
-  GL.fromLink().catch(function (e) { say(e.message, true); }).then(home);
+  GL.fromLink().catch(function (e) { say(e.message, true); }).then(home).then(function () {
+    if (location.search === '?billing=success') say('Thank you. Your plan will be active in a moment.');
+  });
 })();

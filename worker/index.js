@@ -1,3 +1,5 @@
+import { billing } from './billing.js';
+
 // GenieList's own Worker. Static pages come from dist/; this handles the public tour link and the page config.
 // SUPABASE_URL and SUPABASE_ANON_KEY are public values (row level security protects the data).
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -6,6 +8,8 @@ const SLUG = /^\/(t|api\/t)\/([a-z0-9-]{1,120})\/?$/;
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const paid = await billing(request, env);
+    if (paid) return paid;
     if (url.pathname === '/api/config') return json({ url: env.SUPABASE_URL || '', anonKey: env.SUPABASE_ANON_KEY || '' });
 
     const m = SLUG.exec(url.pathname);

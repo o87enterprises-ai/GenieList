@@ -105,7 +105,8 @@ window.GLPost = (function () {
   function copy(box) {
     navigator.clipboard.writeText(box.value).then(function () { app.say('Copied. Paste it into your post.'); }, function () { box.focus(); box.select(); app.say('Press and hold the words to copy them.'); });
   }
-  function download(p) {
+  function download(p) { GLUse('post', p.key, app.say, function () { save(p); }); }
+  function save(p) {
     studio.data(p.subject).then(function (d) { return studio.png(GLArt.draw(p.look, format(p.format), d)); })
       .then(function (b) { studio.save(b, name(p)); }).catch(function (e) { app.say(e.message, true); });
   }
@@ -125,7 +126,7 @@ window.GLPost = (function () {
     box.appendChild(el('h2', live ? 'Post on ' + list(n.names) + ' now' : day + ' at ' + clock(n.when.getHours())));
     box.appendChild(el('p', live ? 'This window runs until ' + clock((n.when.getHours() + 1) % 24) + '.' : list(n.names) + ', in ' + wait(n.when - now) + '.'));
     var row = el('div', '', 'row2');
-    row.appendChild(button('Copy the next post', 'btn', function () { copy(item.box); }));
+    row.appendChild(button('Copy the next post', 'btn', function () { GLUse('post', item.p.key, app.say, function () { copy(item.box); }); }));
     row.appendChild(button('Download its picture', 'link', function () { download(item.p); }));
     box.appendChild(row);
   }
@@ -238,7 +239,7 @@ window.GLPost = (function () {
         ratings(); banner();
       };
       mark.appendChild(check); mark.appendChild(document.createTextNode(' Posted'));
-      [button('Copy words', 'btn', function () { copy(box); }), button('Download picture', 'link', function () { download(p); }), mark].forEach(function (n) { row.appendChild(n); });
+      [button('Copy words', 'btn', function () { GLUse('post', p.key, app.say, function () { copy(box); }); }), button('Download picture', 'link', function () { download(p); }), mark].forEach(function (n) { row.appendChild(n); });
       body.appendChild(row); li.appendChild(body); ul.appendChild(li);
       return { p: p, img: img, box: box };
     });

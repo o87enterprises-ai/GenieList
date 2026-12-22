@@ -41,7 +41,7 @@ window.GLAds = (function () {
             urls.push(url);
             img.src = url; img.alt = format[1];
             var cap = el('figcaption'), b = el('button', flyer ? 'Download PDF' : 'Download', 'btn'); b.type = 'button';
-            b.onclick = function () { studio.save(v[0], name + (flyer ? '.pdf' : '.png')); };
+            b.onclick = function () { GLUse('ads', s.id, app.say, function () { studio.save(v[0], name + (flyer ? '.pdf' : '.png')); }); };
             cap.appendChild(el('span', format[1])); cap.appendChild(b);
             card.appendChild(img); card.appendChild(cap); out.appendChild(card);
           });

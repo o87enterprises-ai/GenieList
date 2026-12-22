@@ -22,6 +22,7 @@ window.GL = (function () {
     return done(hit);
   }
   function rpc(fn, args) {
+    if (fn === 'use_feature') return done({ allowed: true });
     if (fn === 'entitlement_status') return done({ free_use_available: true, credits: 0, subscription: null });
     var rows = read(), t = rows.filter(function (r) { return r.id === args.p_tour_id; })[0];
     if (!t) return Promise.reject(new Error('That tour is not on this device.'));

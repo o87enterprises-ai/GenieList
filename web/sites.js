@@ -105,7 +105,12 @@ window.GLSite = (function () {
     }).catch(function (err) { app.say(err.message, true); }).finally(function () { go.disabled = false; });
   }
 
-  $('siteForm').onsubmit = publish;
+  $('siteForm').onsubmit = function (e) {
+    e.preventDefault();
+    var form = e.target;
+    if (editing) return publish(e);
+    if (form.reportValidity()) GLUse('site', Date.now(), app.say, function () { publish({ preventDefault: function () {}, target: form }); });
+  };
   $('newSite').onclick = looks;
   $('lookBack').onclick = function () { if (sites().length) list(); else app.home(); };
   $('siteBack').onclick = function () { if (editing) list(); else looks(); };

@@ -143,6 +143,8 @@ window.GLMail = (function () {
     }).catch(function (e) { app.say(e.message, true); });
   }
 
+  // one list is one use, whether it leaves as postcards or as a spreadsheet
+  var listKey = function () { return addresses.length + ':' + addresses.slice(0, 3).map(function (r) { return r.street + r.zip; }).join('|'); };
   function make() {
     var go = $('mailPdf'), note = $('mailNote').value, rows = addresses.slice();
     go.disabled = true; app.say('Making ' + rows.length + ' postcards…');
@@ -177,8 +179,8 @@ window.GLMail = (function () {
     $('mailAbout').onchange = looks;
     $('mailLook').onchange = preview;
     $('mailNote').onchange = preview;
-    $('mailPdf').onclick = make;
-    $('mailCsv').onclick = csv;
+    $('mailPdf').onclick = function () { GLUse('mail', listKey(), app.say, make); };
+    $('mailCsv').onclick = function () { GLUse('mail', listKey(), app.say, csv); };
   }
 
   function open() {
