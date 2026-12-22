@@ -29,7 +29,7 @@ export default {
     if (m) {
       // the template's own files are relative, so give it a base and tell it where this tour's data is
       const page = await env.ASSETS.fetch(new URL('/template/', url));
-      const html = (await page.text()).replace('<head>', `<head>\n<base href="/template/">\n<script>window.TOUR_DATA='/api/t/${m[2]}'</script>`);
+      const html = (await page.text()).replace('<head>', `<head>\n<base href="/template/">\n<script>window.TOUR_DATA='/api/t/${m[2]}'</script>\n<script src="/lib/contact.js" data-slug="${m[2]}" defer></script>`);
       return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
     }
     return env.ASSETS.fetch(request);

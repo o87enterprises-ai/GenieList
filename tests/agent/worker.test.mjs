@@ -51,9 +51,9 @@ test('the key is tied to its owner', async () => {
 
 test('save tests the key, stores it sealed and never gives it back', async () => {
   const w = world();
-  assert.deepEqual((await w.call('key')).body, { on: true, has: false });
+  assert.deepEqual((await w.call('key')).body, { on: true, has: false, count: 0 });
   const saved = await w.call('key', 'POST', { key: KEY });
-  assert.deepEqual(saved.body, { has: true });
+  assert.deepEqual(saved.body, { has: true, count: 1 });
   assert.ok(!JSON.stringify([w.rows, saved, await w.call('key')]).includes(KEY));
   assert.equal((await w.call('key', 'GET', undefined, 'user-b')).body.has, false);
   assert.equal((await w.call('key', 'DELETE')).body.has, false);
@@ -138,4 +138,52 @@ test('the look is kept per person and reaches later prompts; approved actions ar
   await w.call('log', 'POST', { name: 'sign_out', args: {}, ok: true });
   assert.equal(w.rows.agent_log[0].action, 'sign_out');
   assert.equal((await w.call('log', 'POST', { name: 'nope', args: {} })).status, 400);
+});
+
+/* ---------------- several keys ---------------- */
+const KEY2 = 'gsk_zyxwvutsrqponmlkjihgfedcba';
+const limited = (message = '', after = '30') => Response.json({ error: { message } }, { status: 429, headers: { 'retry-after': after } });
+const used = (w) => w.sent.map((s) => s.headers.authorization.slice(-4));
+
+test('several keys can be saved, and more added later', async () => {
+  const w = world();
+  // a one-line input drops the line breaks of a pasted list, so keys can arrive stuck together
+  assert.deepEqual((await w.call('key', 'POST', { key: KEY + KEY2 })).body, { has: true, count: 2 });
+  assert.equal((await w.call('key', 'POST', { key: KEY2 + ', gsk_111111111111111111111111' })).body.count, 3);
+  assert.deepEqual((await w.call('key')).body, { on: true, has: true, count: 3 });
+  assert.ok(!JSON.stringify(w.rows).includes('gsk_'));
+});
+
+test('a bad key in a list is named by its place and nothing is saved', async () => {
+  const w = world();
+  const r = await w.call('key', 'POST', { key: KEY + ' hello' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.error, /Key 2 of 2/);
+  assert.equal(w.rows.agent_keys.length, 0);
+});
+
+test('a limited or refused key hands over to the next, which is kept for the second call', async () => {
+  const w = world({ groq: [limited(), tool('choose_area', { area: 'leads' }), tool('list_leads', {})] });
+  await w.call('key', 'POST', { key: `${KEY} ${KEY2}` });
+  assert.equal((await w.call('chat', 'POST', { message: 'anything from Ann', records })).body.name, 'list_leads');
+  assert.deepEqual(used(w), [KEY, KEY2, KEY2].map((k) => k.slice(-4)));
+});
+
+test('when every key is limited, the reply says which limit and how soon', async () => {
+  const detail = 'Rate limit reached in organization org_secret on tokens per minute (TPM): Limit 8000, Used 7000, Requested 2000.';
+  const w = world({ groq: [limited(detail, '60'), limited(detail, '20')] });
+  await w.call('key', 'POST', { key: `${KEY} ${KEY2}` });
+  const { body } = await w.call('chat', 'POST', { message: 'show my leads' });
+  assert.equal(body.kind, 'limit');
+  assert.equal(body.retryAfter, 20);
+  assert.match(body.text, /All 2 keys/);
+  assert.match(body.text, /TPM: limit 8000, used 7000, requested 2000/);
+  assert.ok(!body.text.includes('org_secret'));
+});
+
+test('a key stored before several were allowed still works', async () => {
+  const w = world({ groq: [tool('list_leads', {})] });
+  w.rows.agent_keys.push({ user_id: 'user-a', groq_key: await seal(env.AGENT_KEY_SECRET, 'user-a', KEY) });
+  assert.equal((await w.call('key')).body.count, 1);
+  assert.equal((await w.call('chat', 'POST', { message: 'show my leads' })).body.name, 'list_leads');
 });

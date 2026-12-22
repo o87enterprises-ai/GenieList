@@ -1,4 +1,4 @@
-/* The Charts tile: real visits to your pages and tours, and the leads they brought. Demo only for now. */
+/* The Charts tile: real visits to your pages and tours, and the leads they brought. */
 window.GLCharts = (function () {
   var $ = function (id) { return document.getElementById(id); };
   var app = window.GLApp, el = app.el;
@@ -17,6 +17,11 @@ window.GLCharts = (function () {
 
   function open() {
     app.say(''); app.view('vCharts');
+    if (!GL.refresh) return draw(); // the demo keeps them in this browser
+    GL.refresh().then(draw, function (e) { app.say(e.message); });
+  }
+
+  function draw() {
     var rows = recentRows(), visits = rows.visits, leads = rows.leads;
 
     var tiles = $('stats'); tiles.textContent = '';

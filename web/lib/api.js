@@ -52,7 +52,32 @@ window.GL = (function () {
 
   var publicUrl = function (path) { return config().then(function (c) { return c.url + '/storage/v1/object/public/photos/' + path; }); };
 
+  // Leads and visits from the public tour pages. The screens read them without waiting, so refresh() loads them first.
+  var leadRows = [], visitRows = [], loadedFor = null;
+  var owner = function () { var s = read(); return (s && s.user && s.user.id) || null; };
+  var mine = function (rows) { return loadedFor === owner() ? rows : []; };
+  function refresh() {
+    var who = owner(), since = new Date(Date.now() - 15 * 864e5).toISOString();
+    return Promise.all([
+      authed('/rest/v1/tour_leads?select=id,created_at,source,name,reach,message&order=created_at.desc&limit=500'),
+      authed('/rest/v1/tour_visits?select=hour,n,source&hour=gte.' + since + '&order=hour.desc&limit=1000'),
+    ]).then(function (got) {
+      leadRows = got[0].map(function (r) { return { id: r.id, at: Date.parse(r.created_at), from: r.source, name: r.name, reach: r.reach, message: r.message || '' }; });
+      visitRows = [];
+      got[1].forEach(function (r) { for (var i = 0; i < r.n; i++) visitRows.push({ at: Date.parse(r.hour), kind: 'tour', name: r.source }); });
+      loadedFor = who;
+    });
+  }
+  function removeLead(id) {
+    return authed('/rest/v1/tour_leads?id=eq.' + encodeURIComponent(id), { method: 'DELETE' })
+      .then(function () { leadRows = leadRows.filter(function (r) { return r.id !== id; }); });
+  }
+
   return {
+    refresh: refresh,
+    leads: function () { return mine(leadRows); },
+    visits: function () { return mine(visitRows); },
+    removeLead: removeLead,
     fromLink: fromLink,
     token: token,
     user: function () { var s = read(); return s && s.user; },

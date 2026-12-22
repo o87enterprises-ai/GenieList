@@ -1,10 +1,16 @@
-/* The Leads tile: everyone who filled in a form on one of your pages or tours. Demo only for now. */
+/* The Leads tile: everyone who filled in a form on one of your pages or tours. */
 window.GLLeads = (function () {
   var $ = function (id) { return document.getElementById(id); };
   var app = window.GLApp, el = app.el;
 
   function open() {
     app.say(''); app.view('vLeads');
+    if (!GL.refresh) return draw(); // the demo keeps them in this browser
+    $('noLeads').hidden = true; $('leads').textContent = '';
+    GL.refresh().then(draw, function (e) { app.say(e.message); });
+  }
+
+  function draw() {
     var rows = GL.leads(), ul = $('leads');
     ul.textContent = '';
     $('noLeads').hidden = rows.length > 0;
@@ -15,7 +21,7 @@ window.GLLeads = (function () {
       if (r.message) who.appendChild(el('p', r.message));
       li.appendChild(who);
       var del = el('button', 'Delete', 'link'); del.type = 'button';
-      del.onclick = function () { if (!confirm('Delete the message from "' + r.name + '"? This cannot be undone.')) return; GL.removeLead(r.id); open(); };
+      del.onclick = function () { if (!confirm('Delete the message from "' + r.name + '"? This cannot be undone.')) return; Promise.resolve(GL.removeLead(r.id)).then(open, function (e) { app.say(e.message); }); };
       li.appendChild(del);
       // what they typed is either an email or a phone number; make it one tap to answer
       var mail = r.reach.indexOf('@') > 0, digits = r.reach.replace(/[^\d+]/g, '');

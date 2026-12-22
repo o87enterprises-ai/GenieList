@@ -134,6 +134,7 @@ export const ACTIONS = [
 
 /** Changes the agent does not make, and why. */
 export const EXCLUDED = {
+  'ls:gl_promo': 'keeps the promo code from the sign-up link until checkout; paying is the person\'s own step',
   'auth:signIn': 'passwords: the person signs in themselves',
   'auth:signUp': 'passwords: the person creates the account themselves',
   'rpc:is_lead_admin': 'only asks who the lead admin is, on admin.html',

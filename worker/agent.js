@@ -1,4 +1,4 @@
-// The chat agent's server half: keeps each person's Groq key (encrypted) and asks Groq which action fits what they
+// The chat agent's server half: keeps each person's Groq keys (encrypted) and asks Groq which action fits what they
 // typed. It only proposes: nothing runs here. The key is never returned or logged, and Groq's own words about
 // errors are not passed on.
 // Secrets: AGENT_KEY_SECRET (32+ random characters), SUPABASE_SERVICE_ROLE_KEY.
@@ -6,6 +6,10 @@ import { ACTIONS, AREAS, ID_KINDS, areaOf, checkArgs, toolsFor } from '../web/ag
 import { SECRET_REPLY, looksSecret, secretIn } from '../web/agent/safety.js';
 
 const MODEL = 'qwen/qwen3.8-27b';
+const MAX_KEYS = 10;
+const KEY_SHAPE = /^gsk_[A-Za-z0-9_-]{16,200}$/;
+// a one-line input drops the line breaks of a pasted list, so also split before each "gsk_"
+const splitKeys = (text) => String(text ?? '').split(/[\s,;]+|(?=gsk_)/).filter(Boolean);
 const GROQ = 'https://api.groq.com/openai/v1/';
 const MAX_BODY = 18_000_000;
 const MAX_IMAGE = 5_600_000; // about 4 MB of picture, the most Groq takes inline
@@ -85,10 +89,17 @@ const chooser = {
 };
 const AGAIN = { kind: 'say', text: "I didn't get that. Could you say that another way?" };
 
+// only the limit's name and numbers are passed on: the rest of Groq's message names the account
+const which = (detail) => {
+  const name = /\((TPM|RPM|TPD|RPD)\)/.exec(detail)?.[1];
+  const n = /Limit (\d+), Used (\d+), Requested (\d+)/.exec(detail);
+  return name ? ` (${name}${n ? `: limit ${n[1]}, used ${n[2]}, requested ${n[3]}` : ''})` : '';
+};
+
 const limit = (retryAfter, detail) => {
   const day = /per day|\((RPD|TPD)\)/i.test(detail) || retryAfter > 600;
   const [n, unit] = retryAfter >= 3600 ? [Math.ceil(retryAfter / 3600), 'hour'] : retryAfter >= 60 ? [Math.ceil(retryAfter / 60), 'minute'] : [retryAfter, 'second'];
-  return { kind: 'limit', retryAfter, text: `${day ? "You've used up today's free Groq allowance" : "You've reached Groq's limit for this minute"}. Try again in ${n} ${unit}${n === 1 ? '' : 's'}.` };
+  return { kind: 'limit', retryAfter, text: `${day ? "You've used up today's free Groq allowance" : "You've reached Groq's limit for this minute"}${which(detail)}. Try again in ${n} ${unit}${n === 1 ? '' : 's'}.` };
 };
 
 // One request, no retry: the free allowance is small.
@@ -117,6 +128,25 @@ async function once(key, messages, tools, f) {
   return { message };
 }
 
+// Tries each key in turn, starting with the last one that worked, past any that is limited or refused.
+function rotate(keys, f) {
+  let at = 0;
+  return async (messages, tools) => {
+    let soonest;
+    for (let tried = 0; tried < keys.length; tried++, at = (at + 1) % keys.length) {
+      try {
+        const got = await once(keys[at], messages, tools, f);
+        if (got.reply?.kind !== 'limit') return got;
+        if (!soonest || got.reply.retryAfter < soonest.retryAfter) soonest = got.reply;
+      } catch (e) {
+        if (!(e instanceof BadKey)) throw e;
+      }
+    }
+    if (!soonest) throw new BadKey('rejected');
+    return { reply: keys.length > 1 ? { ...soonest, text: `All ${keys.length} keys are limited. ${soonest.text}` } : soonest };
+  };
+}
+
 const said = (content) => {
   const text = String(content ?? '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim();
   return text ? { kind: 'say', text: text.slice(0, 2000) } : AGAIN;
@@ -136,7 +166,8 @@ const cleanRecords = (raw) => Object.fromEntries(Object.keys(KINDS).map((kind) =
     .map((r) => ({ id: r.id, name: flat(r.name, 60), note: flat(r.note, 40) }))
     .filter((r) => !looksSecret(r.name))]));
 
-export async function propose({ key, message, files, history, records, look }, f = fetch) {
+export async function propose({ keys, message, files, history, records, look }, f = fetch) {
+  const ask = rotate(keys, f);
   const turns = history.slice(-6).map((t) => ({ role: t.me ? 'user' : 'assistant', content: t.text.slice(0, 1000) }));
   const images = files.filter((x) => x.kind === 'image').slice(0, 3);
   const texts = files.filter((x) => x.kind === 'text').slice(0, 3);
@@ -144,7 +175,7 @@ export async function propose({ key, message, files, history, records, look }, f
 
   let area = areaOf(message);
   if (!area) {
-    const chosen = await once(key, [{ role: 'system', content: SYSTEM }, ...turns, { role: 'user', content: message + names }], [chooser], f);
+    const chosen = await ask([{ role: 'system', content: SYSTEM }, ...turns, { role: 'user', content: message + names }], [chooser]);
     if (chosen.reply) return chosen.reply;
     const c = toolCall(chosen.message);
     if (!c) return said(chosen.message.content);
@@ -164,7 +195,7 @@ export async function propose({ key, message, files, history, records, look }, f
   const user = images.length ? [{ type: 'text', text }, ...images.map((x) => ({ type: 'image_url', image_url: { url: x.data } }))] : text;
   const system = `${SYSTEM}\nToday is ${new Date().toISOString().slice(0, 10)}.${look ? `\nTheir saved style: ${look}` : ''}`;
 
-  const got = await once(key, [{ role: 'system', content: system }, ...turns, { role: 'user', content: user }], toolsFor(area), f);
+  const got = await ask([{ role: 'system', content: system }, ...turns, { role: 'user', content: user }], toolsFor(area));
   if (got.reply) return got.reply;
   const c = toolCall(got.message);
   if (!c) return said(got.message.content);
@@ -196,23 +227,31 @@ async function route(request, env, f, path, user) {
     if (raw.length > MAX_BODY) return json({ error: 'That was too much at once. Send fewer files.' }, 413);
     try { body = JSON.parse(raw) ?? {}; } catch { return json({ error: 'That could not be read.' }, 400); }
   }
-  const storedKey = async () => {
+  const storedKeys = async () => {
     const [row] = await db(env, f, `agent_keys?${mine}&select=groq_key`);
     // a key sealed with an old secret cannot be opened: ask for it again
-    return row ? open(env.AGENT_KEY_SECRET, user.id, row.groq_key).catch(() => null) : null;
+    return row ? open(env.AGENT_KEY_SECRET, user.id, row.groq_key).then(splitKeys, () => []) : [];
   };
 
   if (path === 'key') {
-    if (method === 'GET') return json({ on: true, has: !!(await storedKey()) });
+    if (method === 'GET') { const count = (await storedKeys()).length; return json({ on: true, has: count > 0, count }); }
     if (method === 'DELETE') { await db(env, f, `agent_keys?${mine}`, { method: 'DELETE' }); return json({ has: false }); }
     if (method === 'POST') {
-      const key = typeof body.key === 'string' ? body.key.trim() : '';
-      if (!/^gsk_[A-Za-z0-9_-]{16,200}$/.test(key)) return json({ error: 'A Groq key starts with gsk_. Copy the whole key and paste it here.' }, 400);
-      const test = await testKey(key, f);
-      if (test === 'rejected') return json({ error: "Groq didn't accept that key. Make a new one and paste it here." }, 400);
-      if (test === 'unreachable') return json({ error: 'Groq could not be reached. Try again in a minute.' }, 502);
-      await upsert(env, f, 'agent_keys', { user_id: user.id, groq_key: await seal(env.AGENT_KEY_SECRET, user.id, key), updated_at: new Date().toISOString() });
-      return json({ has: true });
+      // new keys are added to the saved ones; nothing is saved unless every one of them works
+      const given = splitKeys(typeof body.key === 'string' ? body.key : '');
+      if (!given.length) return json({ error: 'A Groq key starts with gsk_. Copy the whole key and paste it here.' }, 400);
+      const saved = await storedKeys();
+      const all = [...new Set([...saved, ...given])];
+      if (all.length > MAX_KEYS) return json({ error: `You can save up to ${MAX_KEYS} keys.` }, 400);
+      const tests = await Promise.all(given.map((k) => (KEY_SHAPE.test(k) ? testKey(k, f) : 'rejected')));
+      const bad = tests.indexOf('rejected');
+      if (bad >= 0) {
+        const which = given.length > 1 ? `Key ${bad + 1} of ${given.length}` : 'that key';
+        return json({ error: `Groq didn't accept ${which}. A key starts with gsk_: copy the whole key.` }, 400);
+      }
+      if (tests.includes('unreachable')) return json({ error: 'Groq could not be reached. Try again in a minute.' }, 502);
+      await upsert(env, f, 'agent_keys', { user_id: user.id, groq_key: await seal(env.AGENT_KEY_SECRET, user.id, all.join('\n')), updated_at: new Date().toISOString() });
+      return json({ has: true, count: all.length });
     }
   }
 
@@ -245,11 +284,11 @@ async function route(request, env, f, path, user) {
     if (!message && !files.length) return json({ error: 'Type what you want done.' }, 400);
     // refused before anything is read or sent on
     if (secretIn(message, files)) return json({ error: SECRET_REPLY }, 400);
-    const key = await storedKey();
-    if (!key) return json({ needKey: true }, 409);
+    const keys = await storedKeys();
+    if (!keys.length) return json({ needKey: true }, 409);
     try {
       const look = lookLine(await readLook(env, f, user.id).catch(() => ({})));
-      return json(await propose({ key, message, files, history, records: cleanRecords(body.records), look }, f));
+      return json(await propose({ keys, message, files, history, records: cleanRecords(body.records), look }, f));
     } catch (e) {
       if (e instanceof BadKey) return json({ needKey: true }, 409);
       throw e;

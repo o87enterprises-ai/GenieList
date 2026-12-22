@@ -6,6 +6,9 @@ const PLANS = { // US cents per month
   premium: { cents: 2000, includes: 'each feature 3 times a week' },
   platinum: { cents: 10000, includes: 'each feature once a day' },
 };
+// The offer on the press page: 30 free days with no card, then half price for 3 months. New subscribers only.
+// The coupon is attached as the trial ends, not at checkout, where the free month would use up one of the three.
+const PROMO = { code: 'GENIE50', days: 30, coupon: 'genielist-genie50', percent: 50, months: 3 };
 const STATUS = { active: 'active', trialing: 'active', past_due: 'past_due', unpaid: 'past_due', canceled: 'canceled', incomplete_expired: 'canceled' };
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -54,9 +57,11 @@ async function start(request, env, origin) {
     return json({ url: portal.url });
   }
 
-  const { plan } = await request.json().catch(() => ({}));
+  const { plan, promo } = await request.json().catch(() => ({}));
   const chosen = forSale(env).find((p) => p.id === plan);
   if (!chosen) return json({ error: 'That plan is not open yet.' }, 400);
+  const offer = String(promo ?? '').trim().toUpperCase() === PROMO.code
+    && !(await db(env, `subscriptions?select=provider_id&provider=eq.stripe&user_id=eq.${encodeURIComponent(user.id)}&limit=1`)).length;
   // Not "user_id": other products share this Stripe account and act on that name.
   const session = await stripe(env, 'POST', 'checkout/sessions', {
     mode: 'subscription',
@@ -69,10 +74,28 @@ async function start(request, env, origin) {
     'metadata[genielist_user]': user.id,
     'subscription_data[metadata][genielist_user]': user.id,
     'subscription_data[metadata][genielist_plan]': plan,
+    ...(offer && {
+      payment_method_collection: 'if_required',
+      'subscription_data[trial_period_days]': String(PROMO.days),
+      'subscription_data[trial_settings][end_behavior][missing_payment_method]': 'cancel',
+      'subscription_data[metadata][genielist_promo]': PROMO.code,
+      'custom_text[submit][message]': `${PROMO.code}: ${PROMO.days} days free, then ${PROMO.percent}% off for ${PROMO.months} months, then the price shown.`,
+    }),
     success_url: origin + '/?billing=success',
     cancel_url: origin + '/',
   });
   return json({ url: session.url });
+}
+
+async function halfPrice(env, sub) {
+  try {
+    await stripe(env, 'POST', 'coupons', {
+      id: PROMO.coupon, name: PROMO.code, percent_off: String(PROMO.percent), duration: 'repeating', duration_in_months: String(PROMO.months),
+    });
+  } catch (e) {
+    if (!/already exists/i.test(e.message)) throw e;
+  }
+  await stripe(env, 'POST', 'subscriptions/' + sub.id, { 'discounts[0][coupon]': PROMO.coupon });
 }
 
 // True only if Stripe signed this exact body in the last five minutes.
@@ -100,6 +123,9 @@ async function record(env, event) {
   const { genielist_user: user, genielist_plan: plan } = sub.metadata || {};
   const status = STATUS[sub.status];
   if (!user || !plan || !status) return; // another product's subscription, or not paid yet
+
+  // Sent 3 days before the trial ends. A repeat finds the discount already there.
+  if (event.type === 'customer.subscription.trial_will_end' && sub.metadata.genielist_promo === PROMO.code && !sub.discounts?.length) await halfPrice(env, sub);
 
   const older = bought ? (await liveSubs(env, user)).filter((s) => s.provider_id !== sub.id) : [];
 

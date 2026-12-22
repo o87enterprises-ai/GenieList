@@ -92,17 +92,19 @@ const RUN = {
 
   async list_leads(w) {
     if (!w.GL.leads) return fail(NOT_YET);
+    await w.GL.refresh?.();
     return { text: listed(w.GL.leads().slice(0, 30).map((r) => `${r.name}, ${r.reach} (${r.from}, ${when(r.at)})${r.message ? `: ${r.message}` : ''}`), 'No messages yet.') };
   },
   async delete_lead(w, a) {
     if (!w.GL.removeLead) return fail(NOT_YET);
-    w.GL.removeLead(a.leadId);
+    await w.GL.removeLead(a.leadId);
     w.GLApp.open('Leads');
     return { text: 'Message deleted.' };
   },
 
   async show_charts(w) {
     if (!w.GL.visits || !w.GL.leads) return fail(NOT_YET);
+    await w.GL.refresh?.();
     w.GLApp.open('Charts');
     const s = w.GLCharts.summary();
     return { text: `Last 14 days: ${s.site} page visits, ${s.tour} tour views, ${s.leads} leads.` };
@@ -254,7 +256,7 @@ export async function records(w) {
   const [tours, sites, leads, posts, subjects] = await Promise.all([
     get(async () => (await w.GLApp.tours()).items.map((t) => ({ id: t.id, name: t.title || 'Untitled', note: [t.note, t.at && when(t.at)].filter(Boolean).join(', ') }))),
     get(() => w.GLSite.all().map((s) => ({ id: s.id, name: s.title, note: s.look }))),
-    get(() => w.GL.leads().slice(0, 20).map((l) => ({ id: l.id, name: l.name, note: [l.from, l.at && when(l.at)].filter(Boolean).join(', ') }))),
+    get(async () => (await w.GL.refresh?.(), w.GL.leads()).slice(0, 20).map((l) => ({ id: l.id, name: l.name, note: [l.from, l.at && when(l.at)].filter(Boolean).join(', ') }))),
     get(() => w.GLPost.plan().map((p) => ({ id: p.key, name: `${when(p.when)}, ${p.subject.label}` }))),
     get(() => w.GLStudio.subjects().map((s) => ({ id: s.id, name: s.label, note: s.looks.join('/') }))),
   ]);

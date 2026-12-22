@@ -84,12 +84,14 @@ const panel = el('section', 'gla-panel');
 panel.setAttribute('aria-label', 'Assistant');
 
 const head = el('div', 'gla-head');
-const removeKey = button('Remove key', 'gla-link', async () => {
-  if (!confirm('Remove your Groq key? The assistant stops until you add one again.')) return;
+let adding = false; // the key form, reopened to add more keys
+const addKey = button('Add key', 'gla-link', () => { adding = !adding; notice = ''; render(); });
+const removeKey = button('Remove keys', 'gla-link', async () => {
+  if (!confirm('Remove all your Groq keys? The assistant stops until you add one again.')) return;
   try { await api('key', 'DELETE'); status = { on: true, has: false }; notice = ''; } catch (e) { notice = e.message; }
   render();
 });
-head.append(el('b', '', 'Assistant'), removeKey, button('–', 'gla-min', () => show(false)));
+head.append(el('b', '', 'Assistant'), addKey, removeKey, button('–', 'gla-min', () => show(false)));
 head.lastChild.setAttribute('aria-label', 'Minimise');
 
 const log = el('div', 'gla-log');
@@ -153,8 +155,8 @@ const keyForm = el('form');
 const keyInput = el('input');
 keyInput.type = 'password';
 keyInput.autocomplete = 'off';
-keyInput.placeholder = 'gsk_…';
-keyInput.setAttribute('aria-label', 'Your Groq key');
+keyInput.placeholder = 'gsk_… (one or several)';
+keyInput.setAttribute('aria-label', 'Your Groq keys');
 const keyGo = el('button', 'gla-btn', 'Save key');
 keyGo.type = 'submit';
 keyForm.append(keyInput, keyGo);
@@ -166,10 +168,11 @@ keyForm.onsubmit = (e) => {
     notice = 'Testing your key…';
     render();
     try {
-      await api('key', 'POST', { key });
+      const { count } = await api('key', 'POST', { key });
       keyInput.value = '';
-      status = { on: true, has: true };
-      notice = 'Your key works. Ask away.';
+      status = { on: true, has: true, count };
+      adding = false;
+      notice = count > 1 ? `${count} keys saved. When one hits its limit, the next is used.` : 'Your key works. Ask away.';
     } catch (err) {
       notice = err.message;
     }
@@ -230,9 +233,9 @@ function render() {
   panel.hidden = !open;
   bubble.hidden = open;
   if (root.hidden) return;
-  guide.hidden = status.has;
+  guide.hidden = status.has && !adding;
   composer.hidden = !status.has;
-  removeKey.hidden = !status.has;
+  addKey.hidden = removeKey.hidden = !status.has;
   log.hidden = !items.length;
   log.replaceChildren(...items.map(message));
   log.scrollTop = log.scrollHeight;
@@ -348,6 +351,7 @@ async function watch() {
   if (now === uid) return;
   uid = now;
   status = null;
+  adding = false;
   files = [];
   notice = '';
   input.value = keyInput.value = '';

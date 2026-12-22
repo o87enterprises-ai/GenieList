@@ -52,3 +52,42 @@ test('webhook saves a signed subscription and ignores forged or foreign ones', a
   await hook(event);
   assert.equal(calls.length, 1);
 });
+
+const checkout = async (body, earlier = []) => {
+  replies = { '/auth/v1/user': { id: 'u1', email: 'a@b.test' }, 'checkout/sessions': { url: 'https://pay.test' }, 'status=in.': [], 'subscriptions?select': earlier };
+  calls.length = 0;
+  await req('/api/billing', { method: 'POST', body: JSON.stringify(body) });
+  return new URLSearchParams(calls.at(-1).body);
+};
+
+test('GENIE50 gives a new subscriber 30 free days with no card', async () => {
+  const sent = await checkout({ plan: 'pro', promo: 'genie50 ' });
+  assert.equal(sent.get('subscription_data[trial_period_days]'), '30');
+  assert.equal(sent.get('payment_method_collection'), 'if_required');
+  assert.equal(sent.get('subscription_data[trial_settings][end_behavior][missing_payment_method]'), 'cancel');
+  assert.equal(sent.get('subscription_data[metadata][genielist_promo]'), 'GENIE50');
+  assert.match(sent.get('custom_text[submit][message]'), /50% off/);
+});
+
+test('no offer without the code, or for someone who subscribed before', async () => {
+  assert.equal((await checkout({ plan: 'pro' })).get('subscription_data[trial_period_days]'), null);
+  assert.equal((await checkout({ plan: 'pro', promo: 'WRONG' })).get('subscription_data[trial_period_days]'), null);
+  assert.equal((await checkout({ plan: 'pro', promo: 'GENIE50' }, [{ provider_id: 'sub_old' }])).get('subscription_data[trial_period_days]'), null);
+});
+
+test('the half-price months are attached once, as the trial ends', async () => {
+  const sub = { id: 'sub_1', status: 'trialing', discounts: [], metadata: { genielist_user: 'u1', genielist_plan: 'pro', genielist_promo: 'GENIE50' }, items: { data: [{}] } };
+  const event = { type: 'customer.subscription.trial_will_end', data: { object: { id: 'sub_1' } } };
+  replies = { 'subscriptions/sub_1': sub };
+  calls.length = 0;
+  assert.equal((await hook(event)).status, 200);
+  const made = new URLSearchParams(calls.find((c) => c.method === 'POST' && c.url.endsWith('/v1/coupons')).body);
+  assert.equal(made.get('percent_off'), '50');
+  assert.equal(made.get('duration_in_months'), '3');
+  const applied = calls.find((c) => c.method === 'POST' && c.url.endsWith('/v1/subscriptions/sub_1'));
+  assert.equal(new URLSearchParams(applied.body).get('discounts[0][coupon]'), made.get('id'));
+  replies = { 'subscriptions/sub_1': { ...sub, discounts: ['di_1'] } };
+  calls.length = 0;
+  await hook(event);
+  assert.equal(calls.some((c) => c.method === 'POST' && c.url.includes('api.stripe.com')), false);
+});
