@@ -1,7 +1,7 @@
 // Looks at an attached floor plan and photos so a draft tour comes out with named rooms and photos already in them.
 // Whatever cannot be read is left for the person to sort in the editor; it never stops the tour being made.
 const SMALL = 384; // enough to tell a kitchen from a bathroom, and cheap on the free allowance
-const BATCH = 5; // the most pictures Groq takes in one request
+const BATCH = 3; // Groq's vision model is asked for no more than it surely takes
 const MAX_WAIT = 65; // seconds: a per-minute limit is worth waiting out, a daily one is not
 
 const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));

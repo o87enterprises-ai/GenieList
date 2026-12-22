@@ -126,7 +126,10 @@ async function once(key, messages, tools, f) {
   if (status === 413) return { reply: { kind: 'say', text: 'That was too much at once for the free allowance. Send a shorter message or fewer files.' } };
   if (status === 400 && body?.error?.code === 'tool_use_failed') return { reply: AGAIN };
   const message = body?.choices?.[0]?.message;
-  if (status !== 200 || !message) throw new Error(`Groq answered ${status}.`);
+  if (status !== 200 || !message) {
+    console.error(`Groq answered ${status} ${String(body?.error?.code ?? '')}`); // the status and code only, never its message
+    throw new Error(`Groq answered ${status}.`);
+  }
   return { message };
 }
 
