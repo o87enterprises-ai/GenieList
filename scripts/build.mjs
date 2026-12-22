@@ -13,14 +13,11 @@ for (const f of ['index.html', 'template.js', 'template.css', 'unit3d.js', 'furn
   cpSync(`template/${f}`, `${out}/template/${f}`, { recursive: true });
 }
 
-// ads, posts and postcards cut people out of photos with this
-mkdirSync(`${out}/sites`, { recursive: true });
-cpSync('sites/cutout.js', `${out}/sites/cutout.js`);
+// the page designs (also used to cut people out of photos); profile.json is a real person's sample and is never published
+cpSync('sites', `${out}/sites`, { recursive: true, filter: (s) => !s.endsWith('profile.json') });
 
 if (demo) {
   mkdirSync(`${out}/demo/site`, { recursive: true });
-  // the approved site designs; profile.json is a real person's sample and is never published
-  cpSync('sites', `${out}/sites`, { recursive: true, filter: (s) => !s.endsWith('profile.json') });
   cpSync('demo/looks', `${out}/demo/looks`, { recursive: true });   // pictures on "Pick a look"
   cpSync('demo/site.html', `${out}/demo/site/index.html`);
   cpSync('demo/api.js', `${out}/lib/api.js`);          // no sign-in, no database

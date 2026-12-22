@@ -254,7 +254,15 @@ function render() {
   log.hidden = !items.length;
   log.replaceChildren(...items.map(message));
   log.scrollTop = log.scrollHeight;
-  note.textContent = notice;
+  // the upgrade address in a limit message is the one link a notice may carry
+  const UPGRADE = 'console.groq.com/settings/billing/plans';
+  const [before, after] = notice.split(UPGRADE);
+  if (after === undefined) note.textContent = notice;
+  else {
+    const a = document.createElement('a');
+    a.href = `https://${UPGRADE}`; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'upgrade plan';
+    note.replaceChildren(before, a, after);
+  }
   note.hidden = !notice;
   sendButton.disabled = keyGo.disabled = busy;
   chips.replaceChildren(...files.map((f, i) => button(`${f.name} ×`, 'gla-chip', () => { files = files.filter((_, n) => n !== i); render(); })));

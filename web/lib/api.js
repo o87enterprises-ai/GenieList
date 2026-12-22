@@ -61,10 +61,13 @@ window.GL = (function () {
     return Promise.all([
       authed('/rest/v1/tour_leads?select=id,created_at,source,name,reach,message&order=created_at.desc&limit=500'),
       authed('/rest/v1/tour_visits?select=hour,n,source&hour=gte.' + since + '&order=hour.desc&limit=1000'),
+      authed('/rest/v1/site_visits?select=hour,n,source&hour=gte.' + since + '&order=hour.desc&limit=1000'),
     ]).then(function (got) {
       leadRows = got[0].map(function (r) { return { id: r.id, at: Date.parse(r.created_at), from: r.source, name: r.name, reach: r.reach, message: r.message || '' }; });
       visitRows = [];
-      got[1].forEach(function (r) { for (var i = 0; i < r.n; i++) visitRows.push({ at: Date.parse(r.hour), kind: 'tour', name: r.source }); });
+      [['tour', got[1]], ['site', got[2]]].forEach(function (pair) {
+        pair[1].forEach(function (r) { for (var i = 0; i < r.n; i++) visitRows.push({ at: Date.parse(r.hour), kind: pair[0], name: r.source }); });
+      });
       loadedFor = who;
     });
   }
@@ -91,5 +94,6 @@ window.GL = (function () {
         .then(function () { return publicUrl(path); });
     },
     publicUrl: publicUrl,
+    removeUpload: function (path) { return authed('/storage/v1/object/photos/' + path, { method: 'DELETE' }); },
   };
 })();

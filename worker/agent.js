@@ -98,10 +98,11 @@ const which = (detail) => {
   return name ? ` (${name}${n ? `: limit ${n[1]}, used ${n[2]}, requested ${n[3]}` : ''})` : '';
 };
 
+export const UPGRADE = 'console.groq.com/settings/billing/plans';
 const limit = (retryAfter, detail) => {
   const day = /per day|\((RPD|TPD)\)/i.test(detail) || retryAfter > 600;
   const [n, unit] = retryAfter >= 3600 ? [Math.ceil(retryAfter / 3600), 'hour'] : retryAfter >= 60 ? [Math.ceil(retryAfter / 60), 'minute'] : [retryAfter, 'second'];
-  return { kind: 'limit', retryAfter, text: `${day ? "You've used up today's free Groq allowance" : "You've reached Groq's limit for this minute"}${which(detail)}. Try again in ${n} ${unit}${n === 1 ? '' : 's'}.` };
+  return { kind: 'limit', retryAfter, text: `${day ? "You've used up today's free Groq allowance" : "You've reached Groq's limit for this minute"}${which(detail)}. Try again in ${n} ${unit}${n === 1 ? '' : 's'}. For higher limits now, upgrade your Groq account: ${UPGRADE}` };
 };
 
 // One request, no retry: the free allowance is small.

@@ -1,4 +1,5 @@
-/* The Site tile: pick a look, add a few details, publish. Demo only for now: pages are kept on this device. */
+/* The Site tile: pick a look, add a few details, publish. Pages are drafted on this device; publishing puts them
+   on the web at /s/… (the no-sign-in demo keeps them on the device). */
 window.GLSite = (function () {
   var $ = function (id) { return document.getElementById(id); };
   var app = window.GLApp, el = app.el;
@@ -21,24 +22,32 @@ window.GLSite = (function () {
     if (!rows.length) return looks();
     rows.forEach(function (s) {
       var li = el('li'), name = el('div', s.title);
-      name.appendChild(el('small', LOOKS[s.look][0] + ' · on this device'));
+      var shown = GL.demo || s.online;
+      name.appendChild(el('small', LOOKS[s.look][0] + (s.online ? ' · online' : ' · on this device')));
       li.appendChild(name);
       var url = location.origin + '/s/' + s.slug;
       var copy = el('button', 'Copy link', 'link'); copy.type = 'button';
-      copy.onclick = function () { navigator.clipboard.writeText(url).then(function () { app.say('Link copied. In the demo it opens on this device only.'); }, function () { app.say('Copy this link: ' + url); }); };
+      copy.onclick = function () { navigator.clipboard.writeText(url).then(function () { app.say(GL.demo ? 'Link copied. In the demo it opens on this device only.' : 'Link copied.'); }, function () { app.say('Copy this link: ' + url); }); };
       var edit = el('button', 'Edit', 'link'); edit.type = 'button'; edit.onclick = function () { form(s.look, s); };
       var del = el('button', 'Delete', 'link'); del.type = 'button';
-      del.onclick = function () { if (!confirm('Delete the page "' + s.title + '"? This cannot be undone.')) return; remove(s.id); list(); };
+      del.onclick = function () { if (!confirm('Delete the page "' + s.title + '"? This cannot be undone.')) return; remove(s.id).then(list, function (e) { app.say(e.message, true); }); };
       var view = el('a', 'View', 'btn'); view.href = '/s/' + s.slug; view.target = '_blank';
-      [copy, edit, del, view].forEach(function (n) { li.appendChild(n); });
+      var up = el('button', 'Put online', 'btn'); up.type = 'button';
+      up.onclick = function () { up.disabled = true; app.say('Putting your page online…'); online(s).then(function () { list(); app.say('Your page is online.'); }, function (e) { up.disabled = false; app.say(e.message, true); }); };
+      (shown ? [copy, edit, del, view] : [edit, del, up]).forEach(function (n) { li.appendChild(n); });
       ul.appendChild(li);
     });
   }
 
+  function mark(id, on) { keep(sites().map(function (x) { if (x.id === id) x.online = on; return x; })); }
+  function online(site) { return GL.demo ? Promise.resolve() : GLPages.put(site).then(function () { mark(site.id, true); }); }
+  // Takes the page off the web first, so a failure never leaves a public page the agent can no longer see.
   function remove(id) {
-    var rest = sites().filter(function (x) { return x.id !== id; }), found = rest.length < sites().length;
-    if (found) keep(rest);
-    return found;
+    var site = sites().filter(function (x) { return x.id === id; })[0];
+    if (!site) return Promise.resolve(false);
+    var rest = sites().filter(function (x) { return x.id !== id; });
+    var spare = site.home ? site.home.frontRef : rest.some(function (x) { return x.look !== 'showcase'; }) ? null : me().portraitRef;
+    return (site.online && !GL.demo ? GLPages.drop(id, spare) : Promise.resolve()).then(function () { keep(rest); return true; });
   }
   // Changes the words on a page already made, as the edit form does (which costs nothing). Returns the fields changed.
   var HOME = ['address', 'city', 'state', 'zip', 'price', 'beds', 'baths', 'sqft', 'blurb', 'name', 'brokerage', 'phone'];
@@ -60,12 +69,16 @@ window.GLSite = (function () {
     }
     localStorage.setItem('gl_demo_agent', JSON.stringify(agent));
     keep(list);
+    // pages already online show the new words too
+    list.filter(function (x) { return x.online && (x.id === id || (!home && x.look !== 'showcase')); })
+      .forEach(function (x) { online(x).catch(function (e) { app.say(e.message, true); }); });
     return changed;
   }
   // a new page with details already filled in; they add the photo and press Publish, which checks the plan
-  function start(key, values) { form(key, null, values); }
+  function start(key, values) { return allow().then(function () { form(key, null, values); }); }
 
-  function looks() { app.say(''); app.view('vLook'); }
+  var allow = function () { return GL.demo ? Promise.resolve() : GLPages.allow(); };
+  function looks() { app.say(''); app.view('vLook'); allow().catch(function (e) { app.say(e.message, true); }); }
   Object.keys(LOOKS).forEach(function (key) {
     var b = el('button', '', 'look ' + key); b.type = 'button';
     var art = el('img', '', 'art'); art.alt = ''; art.width = 600; art.height = 1200; art.loading = 'lazy';
@@ -120,19 +133,28 @@ window.GLSite = (function () {
     [].forEach.call(f.elements, function (i) { if (i.name && i.type !== 'file' && !i.disabled) v[i.name] = i.value.trim(); });
     var before = (editing && editing.home) || {}, agent = me();
     var file = home ? f.front.files[0] : f.portrait.files[0];
-    var ref = file ? picture(file, home ? 1200 : 500, home ? 2400 : 1600) : Promise.resolve(home ? before.frontRef : agent.portraitRef);
+    save(look, v, file, editing).then(function () { list(); app.say('Your page is ready. Press View.'); })
+      .catch(function (err) { app.say(err.message, true); }).finally(function () { go.disabled = false; });
+  }
+
+  // Saves the page and puts it online. Also what the assistant uses to make one from an attached photo.
+  function save(key, v, file, editing) {
+    var home = key === 'showcase', before = (editing && editing.home) || {}, agent = me(), site;
     GLLocal.persist();
-    ref.then(function (photo) {
+    return allow().then(function () {
+      return file ? picture(file, home ? 1200 : 500, home ? 2400 : 1600) : (home ? before.frontRef : agent.portraitRef);
+    }).then(function (photo) {
+      if (!photo) throw new Error('Add a photo for this page.');
       var title;
       if (home) { v.frontRef = photo; title = v.address; ['name', 'brokerage', 'phone'].forEach(function (k) { agent[k] = v[k]; }); }
-      else { v.portraitRef = photo; Object.assign(agent, v); title = v.name + ' · ' + LOOKS[look][0]; }
+      else { v.portraitRef = photo; Object.assign(agent, v); title = v.name + ' · ' + LOOKS[key][0]; }
       localStorage.setItem('gl_demo_agent', JSON.stringify(agent));
       var id = editing ? editing.id : crypto.randomUUID();
-      var site = { id: id, look: look, title: title, slug: editing ? editing.slug : slugify(home ? v.address : v.name) + '-' + id.slice(0, 6), home: home ? v : null,
-        palette: editing ? editing.palette : GLPalettes.chosen(look) };
+      site = { id: id, look: key, title: title, online: !!(editing && editing.online), slug: editing ? editing.slug : slugify(home ? v.address : v.name) + '-' + id.slice(0, 6), home: home ? v : null,
+        palette: editing ? editing.palette : GLPalettes.chosen(key) };
       keep([site].concat(sites().filter(function (x) { return x.id !== id; })));
-      list(); app.say('Your page is ready. Press View.');
-    }).catch(function (err) { app.say(err.message, true); }).finally(function () { go.disabled = false; });
+      return online(site);
+    }).then(function () { return { slug: site.slug, url: location.origin + '/s/' + site.slug }; });
   }
 
   $('siteForm').onsubmit = function (e) {
@@ -145,5 +167,5 @@ window.GLSite = (function () {
   $('lookBack').onclick = function () { if (sites().length) list(); else app.home(); };
   $('siteBack').onclick = function () { if (editing) list(); else looks(); };
 
-  return { open: list, all: sites, update: update, remove: remove, start: start };
+  return { open: list, all: sites, update: update, remove: remove, start: start, make: save };
 })();

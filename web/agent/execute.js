@@ -83,8 +83,34 @@ const RUN = {
     const a = checked('create_site', args);
     if (typeof a === 'string') return fail(a);
     const values = Object.fromEntries(SITE_FIELDS.filter((k) => a[k]).map((k) => [k, a[k]]));
-    w.GLSite.start(a.look, values);
+    try { await w.GLSite.start(a.look, values); } catch (e) { return fail(e.message); }
     return { text: 'Add your photo, check the words, then press Publish.' };
+  },
+  async make_site(w, args, api, files) {
+    const a = checked('make_site', args);
+    if (typeof a === 'string') return fail(a);
+    const pictures = (files || []).filter((f) => /^image\//.test(f.type));
+    const file = pictures.find((f) => f.name === a.photo) || pictures.find((f) => !/plan/i.test(f.name));
+    if (!file) return fail('Attach a photo with your message, then ask me again.');
+    const home = a.look === 'showcase';
+    const need = home ? ['address', 'city', 'state', 'price', 'beds', 'baths', 'sqft', 'blurb', 'name', 'brokerage', 'phone'] : ['name', 'brokerage', 'phone', 'line', 'towns'];
+    const missing = need.filter((k) => !a[k]);
+    if (missing.length) return fail(`I still need: ${missing.join(', ')}.`);
+    const v = Object.fromEntries(SITE_FIELDS.map((k) => [k, a[k] || '']));
+    if (home) {
+      const live = (await w.GL.rest('tours?select=slug,title,status')).filter((t) => t.status === 'published');
+      const match = live.find((t) => String(t.title || '').toLowerCase().includes(a.address.toLowerCase())) || (live.length === 1 ? live[0] : null);
+      if (!match) return fail(live.length ? 'Which published tour is this home? Put its address the way the tour has it.' : 'A one-home page is built from a tour. Publish the tour first, or ask for a director page.');
+      v.tour = match.slug;
+    }
+    try {
+      await w.GLPages.allow(); // before counting it, so a free account is not charged for a refusal
+      return await metered(w, 'site', 'agent:' + (a.address || a.name), async () => {
+        const made = await w.GLSite.make(a.look, v, file, null);
+        w.GLApp.open('Site');
+        return { text: `Your page is online: ${made.url}` };
+      });
+    } catch (e) { return fail(e.message); }
   },
   async update_site(w, args) {
     const a = checked('update_site', args);

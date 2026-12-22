@@ -9,7 +9,8 @@ function app() {
   const asked = [];
   const data = {
     tour_leads: [{ id: 'l1', created_at: '2026-12-20T10:00:00Z', source: '12 Oak St', name: 'Cy', reach: 'cy@example.com', message: null }],
-    tour_visits: [{ hour: '2026-12-20T10:00:00Z', n: 3, source: '12 Oak St' }],
+    site_visits: [],
+  tour_visits: [{ hour: '2026-12-20T10:00:00Z', n: 3, source: '12 Oak St' }],
   };
   const session = JSON.stringify({ access_token: 't', expires_at: Date.now() + 3600e3, user: { id: 'u' } });
   const context = {
