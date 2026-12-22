@@ -34,12 +34,14 @@ const change = (env, f, id, patch) =>
 const address = (c) => (c?.published && c.subdomain ? `https://${SCRIPT}.${c.subdomain}.workers.dev` : null);
 
 class CfError extends Error {
-  constructor(status, code) { super('Cloudflare ' + status + ' ' + code); this.status = status; this.code = code; }
+  constructor(status, code, at = '') { super(('Cloudflare ' + status + ' ' + code + ' ' + at).trim()); this.status = status; this.code = code; }
 }
 const caller = (f, access) => async (path, init = {}) => {
   const r = await f(API + path, { ...init, headers: { authorization: 'Bearer ' + access, ...init.headers } });
   const body = await r.json().catch(() => null);
-  if (!r.ok || !body?.success) throw new CfError(r.status, body?.errors?.[0]?.code ?? 0);
+  // the account id is left out of the log
+  if (!r.ok || !body?.success) throw new CfError(r.status, body?.errors?.[0]?.code ?? 0,
+    ((init.method || 'GET') + ' ' + path.replace(/accounts\/[^/]+/, 'accounts/*') + ' ' + (body?.errors?.[0]?.message ?? '')).slice(0, 300));
   return body.result;
 };
 const missing = (e) => e instanceof CfError && e.status === 404;
