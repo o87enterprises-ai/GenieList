@@ -9,8 +9,8 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 // the agent's own files, and the two libraries that only define what the screens call
 // contact.js runs on the public tour page: what a visitor does there is not the account holder's action
 // (the Worker's own database writes are not things a person does: only its addresses count)
-// page.html is what visitors see; lib/pages.js is the plumbing behind create_site, make_site, update_site and delete_site
-const SKIP = /^web\/(agent\/|page\.html|lib\/(api|local|contact|pages)\.js)/;
+// page.html and hosted.html are what visitors see; lib/pages.js is the plumbing behind create_site, make_site, update_site and delete_site
+const SKIP = /^web\/(agent\/|(page|hosted)\.html|lib\/(api|local|contact|pages)\.js)/;
 const files = ['web', 'editor', 'worker'].flatMap((dir) => readdirSync(root + dir, { recursive: true })
   .map((f) => `${dir}/${String(f).replaceAll('\\', '/')}`))
   .filter((f) => /\.(js|html)$/.test(f) && !f.endsWith('.test.mjs') && !SKIP.test(f));
