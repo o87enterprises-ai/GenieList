@@ -18,7 +18,7 @@ export async function readHome(w, api, plan, photos, wait = sleep) {
   };
   const out = { rooms: [], labels: photos.map(() => ''), why: '' };
   try {
-    out.rooms = (await ask({ plan: await shrink(plan, 1024) })).rooms || [];
+    out.rooms = (await ask({ plan: await shrink(plan, 768) })).rooms || [];
     const names = out.rooms.map((r) => r.name);
     for (let i = 0; names.length && i < photos.length; i += BATCH) {
       const some = await Promise.all(photos.slice(i, i + BATCH).map((f) => shrink(f, SMALL)));

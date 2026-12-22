@@ -290,7 +290,8 @@ async function send() {
   notice = '';
   let reply, found;
   try {
-    const read = await readFiles(forModel(attached));
+    const { look, named } = forModel(attached, text);
+    const read = [...await readFiles(look), ...named.map((f) => ({ name: f.name, kind: 'name', data: '' }))];
     // checked here so it is neither sent nor kept
     if (secretIn(text, read)) { notice = SECRET_REPLY; return; }
     found = await currentRecords();

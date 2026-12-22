@@ -60,8 +60,11 @@ test('photos for a tour can all be attached, but the model is shown only a few, 
   const out = checkFiles([], [...Array.from({ length: 41 }, (_, i) => png(i)), { name: 'a.pdf', type: 'application/pdf', size: 1 }, { name: 'n.md', type: '', size: 1 }]);
   assert.equal(out.files.length, 41);
   assert.equal(out.problems.length, 2);
-  const seen = forModel([png(1), png(2), png(3), png('floor-plan'), { name: 'n.md', type: '', size: 1 }]);
-  assert.deepEqual(seen.map((x) => x.name), ['floor-plan.png', '1.png', '2.png', 'n.md']);
+  const all = [png(1), png(2), png(3), png('floor-plan'), { name: 'n.md', type: '', size: 1 }];
+  // pictures are costly on the free allowance: only a question about style needs to see them
+  assert.deepEqual(forModel(all, 'Make me a tour').look.map((x) => x.name), ['n.md']);
+  assert.deepEqual(forModel(all, 'Make me a tour').named.map((x) => x.name), ['floor-plan.png', '1.png', '2.png', '3.png']);
+  assert.deepEqual(forModel(all, 'Use the colours in this picture').look.map((x) => x.name), ['floor-plan.png', '1.png', 'n.md']);
 });
 
 test('a card runs once: double press, reload and second tab', () => {

@@ -30,10 +30,11 @@ export function checkFiles(have, added) {
   return { files, problems };
 }
 
-/** The few files the model is shown: a floor plan first, then a couple of pictures, then the text files. */
-export const forModel = (files) => {
+/** What the model gets: `look` is read and sent, `named` is only listed by file name. Floor plan first. */
+export const forModel = (files, message = '') => {
   const pictures = files.filter((f) => kindOf(f) === 'image').sort((a, b) => /plan/i.test(b.name) - /plan/i.test(a.name));
-  return [...pictures.slice(0, 3), ...files.filter((f) => kindOf(f) === 'text')];
+  const seen = /\b(style|colou?rs?|mood|vibe|like this|reference|inspir\w*)\b/i.test(message) ? pictures.slice(0, 2) : [];
+  return { look: [...seen, ...files.filter((f) => kindOf(f) === 'text')], named: pictures.filter((f) => !seen.includes(f)) };
 };
 
 /** Browser only. Images are scaled to 1024px JPEG, which also drops the camera's GPS data. */

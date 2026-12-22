@@ -245,7 +245,7 @@ export async function readPictures({ keys, plan, photos, rooms }, f = fetch) {
 
 /* ---------------- routes ---------------- */
 const isFile = (f) => typeof f?.name === 'string' && typeof f.data === 'string'
-  && (f.kind === 'text' || (f.kind === 'image' && f.data.length <= MAX_IMAGE && /^data:image\/(png|jpeg|webp);base64,/.test(f.data)));
+  && (f.kind === 'text' || f.kind === 'name' || (f.kind === 'image' && f.data.length <= MAX_IMAGE && /^data:image\/(png|jpeg|webp);base64,/.test(f.data)));
 const LOOK_FIELDS = ['colors', 'fonts', 'mood'];
 const readLook = async (env, f, id) => (await db(env, f, `agent_looks?user_id=eq.${encodeURIComponent(id)}&select=look`))[0]?.look ?? {};
 const lookLine = (look) => LOOK_FIELDS.filter((k) => look[k]).map((k) => `${k}: ${flat(look[k], 200)}`).join('; ');
@@ -325,7 +325,7 @@ async function route(request, env, f, path, user) {
 
   if (path === 'chat' && method === 'POST') {
     const message = typeof body.message === 'string' ? body.message.trim().slice(0, 2000) : '';
-    const files = Array.isArray(body.files) ? body.files.filter(isFile).slice(0, 6) : [];
+    const files = Array.isArray(body.files) ? body.files.filter(isFile).slice(0, 44) : [];
     const history = (Array.isArray(body.history) ? body.history : [])
       .filter((t) => typeof t?.me === 'boolean' && typeof t.text === 'string' && t.text && !looksSecret(t.text));
     if (!message && !files.length) return json({ error: 'Type what you want done.' }, 400);
