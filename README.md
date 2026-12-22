@@ -35,6 +35,17 @@ wrangler dev --var SUPABASE_URL:http://127.0.0.1:8799 --var SUPABASE_ANON_KEY:lo
 The Supabase project is `genielist` (migrations applied, keys in `wrangler.jsonc`). To go live: `wrangler deploy`, then set
 the project's Authentication > URL Configuration > Site URL to the Worker address so confirmation emails link back.
 
+## The assistant
+
+A chat bubble on every app page (`web/agent/`, `worker/agent.js`) that runs on each person's own free Groq key. It
+proposes an action; the person approves it; the browser runs it through the same code the buttons use, so plan limits
+apply. Every change the app can make needs an action or a written exclusion in `web/agent/actions.js`
+(`npm run test:agent` fails otherwise). It stays hidden until it is switched on:
+
+1. apply `db/migrations/0007_agent.sql`
+2. `wrangler secret put AGENT_KEY_SECRET` (32 or more random characters; changing it makes everyone re-enter their key)
+3. `wrangler secret put SUPABASE_SERVICE_ROLE_KEY` (billing uses the same one)
+
 ## Demo
 
 A copy with no sign-in and no database, for people to try the flow (`demo/`, `wrangler.demo.jsonc`). Tours and

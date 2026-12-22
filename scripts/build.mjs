@@ -23,6 +23,11 @@ if (demo) {
   cpSync('demo/demo.js', `${out}/demo/demo.js`);
   cpSync('demo/guide.js', `${out}/demo/guide.js`);    // the walkthrough
   cpSync('demo/view.html', `${out}/demo/index.html`);
+  // the assistant needs an account, so the no-sign-in demo does not have it
+  rmSync(`${out}/agent`, { recursive: true });
+  for (const f of ['index.html', 'editor/index.html', 'walkthrough.html', 'admin.html']) {
+    writeFileSync(`${out}/${f}`, readFileSync(`${out}/${f}`, 'utf8').replace(/\s*<script type="module" src="\/agent\/widget\.js"><\/script>/, ''));
+  }
   for (const f of ['index.html', 'editor/index.html', 'demo/index.html', 'demo/site/index.html']) {
     // the walkthrough runs in the app and carries on into the tour editor
     const guide = f === 'index.html' || f === 'editor/index.html' ? '<script src="/demo/guide.js"></script>\n' : '';

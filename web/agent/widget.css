@@ -1,0 +1,43 @@
+/* The assistant. Uses the page's own colours (app.css and editor.css both set --bg, --ink and --line). */
+.gla{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:40;font:400 15px/1.45 var(--sans,system-ui,sans-serif);color:var(--ink,#160b33)}
+.gla [hidden]{display:none!important}
+.gla button,.gla input,.gla textarea{font:inherit;color:inherit}
+.gla svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.gla-bubble{width:56px;height:56px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;background:#4a259e;box-shadow:0 8px 28px #0006}
+.gla .gla-bubble{color:#fff}
+.gla-panel{width:min(380px,calc(100vw - 32px));height:min(560px,calc(100dvh - 32px));display:flex;flex-direction:column;border:1px solid var(--line,#8884);border-radius:20px;background:var(--bg,#fff);box-shadow:0 16px 50px #0007;overflow:hidden}
+.gla-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line,#8884)}
+.gla-head b{margin-right:auto}
+.gla-min{width:32px;height:32px;border-radius:50%;border:1px solid var(--line,#8884);background:none;cursor:pointer}
+.gla-link{background:none;border:0;padding:4px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;opacity:.7}
+.gla a{color:inherit}
+.gla-log{flex:1;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.gla-msg{max-width:90%;align-self:flex-start;padding:8px 12px;border-radius:14px;background:#8f6df022;overflow-wrap:anywhere}
+.gla-msg.me{align-self:flex-end;background:#8f6df055}
+.gla-msg p{margin:0;white-space:pre-wrap}
+.gla-msg small{display:block;margin-top:4px;opacity:.65}
+.gla-card{border:1px solid #8f6df0;background:none}
+.gla-card.final{border-width:2px}
+.gla-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px}
+.gla-btn{min-height:40px;padding:0 20px;border:0;border-radius:99px;background:#4a259e;cursor:pointer}
+.gla .gla-btn{color:#fff}
+.gla-btn:disabled{opacity:.5;cursor:wait}
+.gla-note{margin:0;padding:8px 14px;border-top:1px solid var(--line,#8884);font-size:13px}
+.gla-composer{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-top:1px solid var(--line,#8884);margin-top:auto}
+.gla-composer .gla-row{margin:0}
+.gla textarea,.gla input[type=password]{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line,#8884);border-radius:12px;background:none;resize:none;font-size:16px}
+.gla-chips{display:flex;flex-wrap:wrap;gap:6px}
+.gla-chip{padding:4px 10px;border:1px solid var(--line,#8884);border-radius:99px;background:none;font-size:12px;cursor:pointer}
+.gla-guide{flex:1;min-height:0;overflow:auto;padding:14px}
+.gla-guide p{margin:0 0 12px}
+.gla-guide ol{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:10px}
+.gla-guide li{display:flex;align-items:center;gap:12px}
+.gla-pic{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:#8f6df033}
+.gla-guide form{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.gla-small{font-size:12px;opacity:.7}
+/* room to scroll past the bubble */
+body:has(.gla:not([hidden])) main{padding-bottom:88px}
+@media (max-width:620px){
+  .gla:has(.gla-panel:not([hidden])){right:0;left:0;bottom:0}
+  .gla-panel{width:100%;height:min(80dvh,620px);border-radius:20px 20px 0 0}
+}
