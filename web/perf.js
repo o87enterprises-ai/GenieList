@@ -89,14 +89,22 @@ window.GLPerf = (function () {
     var f = e.target, mine = f.elements.mine.value.trim();
     var others = [f.elements.c1, f.elements.c2, f.elements.c3].map(function (i) { return i.value.trim(); });
     if (!mine) return app.say('Add your own website address first.', true);
+    check(mine, others);
+  }
+  // resolves with the results once the pages are read; Google's scores arrive on screen afterwards
+  function check(mine, others) {
+    open();
+    var f = $('perfForm');
+    f.elements.mine.value = mine;
+    others.forEach(function (v, i) { f.elements['c' + (i + 1)].value = v; });
     var rows = [mine].concat(others.filter(Boolean)).map(function (a, i) { return { address: a, mine: i === 0 }; });
     var go = $('perfGo'); go.disabled = true; $('perfOut').textContent = '';
     app.say('Checking ' + rows.length + (rows.length === 1 ? ' site…' : ' sites…'));
     var data = { at: Date.now(), mine: mine, others: others, rows: rows };
-    Promise.all(rows.map(function (r) {
-      return ask('/api/check', r.address).then(function (v) { Object.assign(r, v); });
-    })).then(function () {
-      show(data); keep(data);
+    var read = Promise.all(rows.map(function (r) {
+      return ask('/api/check', r.address).then(function (v) { Object.assign(r, v.pass || v.error ? v : { error: 'The check is not available.' }); });
+    })).then(function () { show(data); keep(data); return data; });
+    read.then(function () {
       var ok = rows.filter(function (r) { return !r.error; });
       if (!ok.length) return app.say('');
       app.say('Asking Google for its scores. This can take a minute…');
@@ -107,6 +115,7 @@ window.GLPerf = (function () {
         });
       })).then(function () { show(data); keep(data); app.say(''); });
     }).finally(function () { go.disabled = false; });
+    return read;
   }
 
   function open() {
@@ -120,5 +129,5 @@ window.GLPerf = (function () {
     show(data);
   }
 
-  return { open: open };
+  return { open: open, check: check, saved: saved };
 })();

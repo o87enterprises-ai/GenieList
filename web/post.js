@@ -106,9 +106,26 @@ window.GLPost = (function () {
     navigator.clipboard.writeText(box.value).then(function () { app.say('Copied. Paste it into your post.'); }, function () { box.focus(); box.select(); app.say('Press and hold the words to copy them.'); });
   }
   function download(p) { GLUse('post', p.key, app.say, function () { save(p); }); }
+  function picture(p) {
+    return studio.data(p.subject).then(function (d) { return studio.png(GLArt.draw(p.look, format(p.format), d)); })
+      .then(function (b) { return { blob: b, name: name(p) }; });
+  }
   function save(p) {
-    studio.data(p.subject).then(function (d) { return studio.png(GLArt.draw(p.look, format(p.format), d)); })
-      .then(function (b) { studio.save(b, name(p)); }).catch(function (e) { app.say(e.message, true); });
+    picture(p).then(function (made) { studio.save(made.blob, made.name); }).catch(function (e) { app.say(e.message, true); });
+  }
+  var current = function () { var s = studio.subjects(); return s.length ? schedule(s) : []; };
+  // the words as the person last edited them on screen
+  var wordsOf = function (p) { var x = pictures.filter(function (i) { return i.p.key === p.key; })[0]; return x ? x.box.value : p.words; };
+  function setNetworks(ids) { localStorage.setItem(MINE, JSON.stringify(ids)); if (!$('vPost').hidden) open(true); }
+  // false when that network has no post waiting for a rating
+  function rate(key, network, score) {
+    var rows = studio.read(RESULTS, []), r = rows.filter(function (x) { return x.key === key && x.net === network; })[0];
+    if (!r) return false;
+    var rest = rows.filter(function (x) { return x !== r; });
+    if (score != null) rest.push({ key: r.key, day: r.day, net: r.net, hour: r.hour, score: score });
+    localStorage.setItem(RESULTS, JSON.stringify(rest.slice(-120)));
+    if (!$('vPost').hidden) open(true);
+    return true;
   }
   function button(text, cls, press) { var b = el('button', text, cls); b.type = 'button'; b.onclick = press; return b; }
 
@@ -162,11 +179,8 @@ window.GLPost = (function () {
       row.appendChild(el('span', net(r.net).name + ', ' + r.day + ' at ' + clock(r.hour)));
       [['Quiet', -1], ['Okay', 0], ['Great', 1], ['Not posted there', null]].forEach(function (choice) {
         row.appendChild(button(choice[0], choice[1] == null ? 'link' : 'chip', function () {
-          var rows = studio.read(RESULTS, []).filter(function (x) { return !(x.key === r.key && x.net === r.net); });
-          if (choice[1] != null) rows.push({ key: r.key, day: r.day, net: r.net, hour: r.hour, score: choice[1] });
-          localStorage.setItem(RESULTS, JSON.stringify(rows.slice(-120)));
           app.say(choice[1] == null ? '' : 'Thanks. Your times are updated.');
-          open(true);
+          rate(r.key, r.net, choice[1]);
         }));
       });
       box.appendChild(row);
@@ -189,14 +203,14 @@ window.GLPost = (function () {
     var stamp = function (d) { return d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); };
     var text = function (s) { return String(s).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1'); };
     var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GenieList//Post plan//EN'];
-    plan.forEach(function (p) {
+    current().forEach(function (p) {
       var hours = {};
       p.times.forEach(function (t) { (hours[t.hour] = hours[t.hour] || []).push(t.net.name); });
       Object.keys(hours).forEach(function (h) {
         var start = at(p.when, Number(h));
         if (start < new Date()) return;
         lines.push('BEGIN:VEVENT', 'UID:' + p.key + '-' + h + '@genielist', 'DTSTAMP:' + stamp(new Date()), 'DTSTART:' + stamp(start), 'DURATION:PT15M',
-          'SUMMARY:' + text('Post on ' + list(hours[h]) + ': ' + p.subject.label), 'DESCRIPTION:' + text(p.words),
+          'SUMMARY:' + text('Post on ' + list(hours[h]) + ': ' + p.subject.label), 'DESCRIPTION:' + text(wordsOf(p)),
           'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Time to post', 'TRIGGER:-PT0M', 'END:VALARM', 'END:VEVENT');
       });
     });
@@ -260,5 +274,6 @@ window.GLPost = (function () {
     $('postCal').onclick = calendar;
   }
 
-  return { open: function () { open(); } };
+  return { open: function () { open(); }, plan: current, next: next, words: wordsOf, picture: picture, calendar: calendar,
+    setNetworks: setNetworks, posted: posted, rate: rate };
 })();

@@ -102,10 +102,8 @@
   }
 
   var home = function () { if (GL.user()) view('vHome'); else view('vAuth'); };
-  function home_tours() {
-    view('vTours');
-    var list = $('tours'); list.textContent = 'Loading…';
-    // Published tours come from the account; unpublished work comes from this device, and shows even if the server is unreachable.
+  // Published tours come from the account; unpublished work comes from this device, and shows even if the server is unreachable.
+  function myTours() {
     var offline = null;
     return Promise.all([
       GL.rest('tours?select=id,title,status,slug&order=updated_at.desc').catch(function (e) { offline = e; return []; }),
@@ -119,8 +117,18 @@
           var note = t.status === 'published' ? 'Live' : t.status === 'archived' ? 'Taken down' : 'Draft';
           if (mine[t.id] && mine[t.id].dirty) note += ' · changes on this device';
           return { id: mine[t.id] ? mine[t.id].id : t.id, title: t.title, note: note, slug: t.status === 'published' && t.slug,
+            live: t.status === 'published' && t.id,
             draft: t.status === 'draft' && { local: mine[t.id] && mine[t.id].id, remote: t.id } };   // published tours cannot be deleted here
         }));
+      return { items: items, offline: offline };
+    });
+  }
+
+  function home_tours() {
+    view('vTours');
+    var list = $('tours'); list.textContent = 'Loading…';
+    return myTours().then(function (v) {
+      var items = v.items, offline = v.offline;
       list.textContent = '';
       if (offline) fail(offline);
       else if (!items.length) list.appendChild(el('li', 'No tours yet. Press "New tour" to make your first one.'));
@@ -149,10 +157,12 @@
   function deleteDraft(t) {
     if (!confirm('Delete the draft "' + (t.title || 'Untitled') + '" and its photos? This cannot be undone.')) return;
     say('');
-    // the account's copy goes first: if that fails, the one on this device stays
+    removeDraft(t).then(home_tours).then(function () { say('Draft deleted.'); }).catch(fail);
+  }
+  // the account's copy goes first: if that fails, the one on this device stays
+  function removeDraft(t) {
     var gone = t.draft.remote ? GL.rest('tours?id=eq.' + encodeURIComponent(t.draft.remote), { method: 'DELETE' }) : Promise.resolve();
-    gone.then(function () { if (t.draft.local) return GLLocal.remove(t.draft.local); })
-      .then(home_tours).then(function () { say('Draft deleted.'); }).catch(fail);
+    return gone.then(function () { if (t.draft.local) return GLLocal.remove(t.draft.local); });
   }
 
   function restoreBackup(file) {
@@ -251,7 +261,7 @@
   }
 
   // what the Site tile (sites.js) shares with this file
-  window.GLApp = { el: el, say: say, view: view, home: home, toCanvas: toCanvas, jpeg: jpeg };
+  window.GLApp = { el: el, say: say, view: view, home: home, toCanvas: toCanvas, jpeg: jpeg, open: open_, tours: myTours, removeDraft: removeDraft };
 
   /* ---------------- wiring ---------------- */
   $('authSwap').onclick = function () {

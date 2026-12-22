@@ -28,12 +28,42 @@ window.GLSite = (function () {
       copy.onclick = function () { navigator.clipboard.writeText(url).then(function () { app.say('Link copied. In the demo it opens on this device only.'); }, function () { app.say('Copy this link: ' + url); }); };
       var edit = el('button', 'Edit', 'link'); edit.type = 'button'; edit.onclick = function () { form(s.look, s); };
       var del = el('button', 'Delete', 'link'); del.type = 'button';
-      del.onclick = function () { if (!confirm('Delete the page "' + s.title + '"? This cannot be undone.')) return; keep(sites().filter(function (x) { return x.id !== s.id; })); list(); };
+      del.onclick = function () { if (!confirm('Delete the page "' + s.title + '"? This cannot be undone.')) return; remove(s.id); list(); };
       var view = el('a', 'View', 'btn'); view.href = '/s/' + s.slug; view.target = '_blank';
       [copy, edit, del, view].forEach(function (n) { li.appendChild(n); });
       ul.appendChild(li);
     });
   }
+
+  function remove(id) {
+    var rest = sites().filter(function (x) { return x.id !== id; }), found = rest.length < sites().length;
+    if (found) keep(rest);
+    return found;
+  }
+  // Changes the words on a page already made, as the edit form does (which costs nothing). Returns the fields changed.
+  var HOME = ['address', 'city', 'state', 'zip', 'price', 'beds', 'baths', 'sqft', 'blurb', 'name', 'brokerage', 'phone'];
+  var AGENT = ['name', 'brokerage', 'phone', 'line', 'towns', 'about'];
+  function update(id, values) {
+    var list = sites(), site = list.filter(function (x) { return x.id === id; })[0];
+    if (!site) return null;
+    var home = site.look === 'showcase', agent = me();
+    var changed = (home ? HOME : AGENT).filter(function (k) { return values[k] != null; });
+    if (!changed.length) return changed;
+    changed.forEach(function (k) {
+      if (home) site.home[k] = values[k];
+      if (!home || k === 'name' || k === 'brokerage' || k === 'phone') agent[k] = values[k];
+    });
+    if (home) site.title = site.home.address;
+    else {
+      // your own pages all read the same details
+      list.forEach(function (x) { if (x.look !== 'showcase') x.title = agent.name + ' · ' + LOOKS[x.look][0]; });
+    }
+    localStorage.setItem('gl_demo_agent', JSON.stringify(agent));
+    keep(list);
+    return changed;
+  }
+  // a new page with details already filled in; they add the photo and press Publish, which checks the plan
+  function start(key, values) { form(key, null, values); }
 
   function looks() { app.say(''); app.view('vLook'); }
   Object.keys(LOOKS).forEach(function (key) {
@@ -48,9 +78,9 @@ window.GLSite = (function () {
     $('looks').appendChild(b);
   });
 
-  function form(key, site) {
+  function form(key, site, values) {
     look = key; editing = site; app.say('');
-    var f = $('siteForm'), home = key === 'showcase', saved = Object.assign({}, me(), site && site.home);
+    var f = $('siteForm'), home = key === 'showcase', saved = Object.assign({}, me(), site && site.home, values);
     f.reset();
     var tours = [];
     var ready = home ? GL.rest('tours?select=listing,status,slug,title').then(function (rows) { tours = rows.filter(function (t) { return t.status === 'published'; }); }) : Promise.resolve();
@@ -115,5 +145,5 @@ window.GLSite = (function () {
   $('lookBack').onclick = function () { if (sites().length) list(); else app.home(); };
   $('siteBack').onclick = function () { if (editing) list(); else looks(); };
 
-  return { open: list };
+  return { open: list, all: sites, update: update, remove: remove, start: start };
 })();

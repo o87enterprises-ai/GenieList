@@ -7,16 +7,20 @@ window.GLCharts = (function () {
   var short = function (t) { return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
   var plural = function (n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); };
 
-  function open() {
-    app.say(''); app.view('vCharts');
+  function recentRows() {
     var since = startOfDay(Date.now()) - (DAYS - 1) * DAY - 12 * 36e5;   // half a day of slack for clock changes
     var recent = function (r) { return r.at >= since; };
-    var visits = GL.visits().filter(recent), leads = GL.leads().filter(recent);
+    return { visits: GL.visits().filter(recent), leads: GL.leads().filter(recent) };
+  }
+  var count = function (visits, kind) { return visits.filter(function (v) { return v.kind === kind; }).length; };
+  function summary() { var r = recentRows(); return { site: count(r.visits, 'site'), tour: count(r.visits, 'tour'), leads: r.leads.length }; }
+
+  function open() {
+    app.say(''); app.view('vCharts');
+    var rows = recentRows(), visits = rows.visits, leads = rows.leads;
 
     var tiles = $('stats'); tiles.textContent = '';
-    [['Page visits', visits.filter(function (v) { return v.kind === 'site'; }).length],
-      ['Tour views', visits.filter(function (v) { return v.kind === 'tour'; }).length],
-      ['Leads', leads.length]].forEach(function (s) {
+    [['Page visits', count(visits, 'site')], ['Tour views', count(visits, 'tour')], ['Leads', leads.length]].forEach(function (s) {
       var t = el('div', '', 'stat'); t.appendChild(el('b', s[1].toLocaleString('en-US'))); t.appendChild(el('span', s[0])); tiles.appendChild(t);
     });
 
@@ -50,5 +54,5 @@ window.GLCharts = (function () {
     $('pagesTable').hidden = !(visits.length + leads.length);
   }
 
-  return { open: open };
+  return { open: open, summary: summary };
 })();
