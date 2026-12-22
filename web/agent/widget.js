@@ -40,6 +40,20 @@ const button = (text, cls, press) => {
   return b;
 };
 const appPage = () => !!window.GLApp;
+// most actions use the app's own screens, so elsewhere they mean leaving this page
+const runsHere = (name) => appPage() || ANYWHERE.has(name);
+// the sign-in is only watched once a second, so it is checked again before anything is sent or run
+const stillMe = () => !!uid && GL.user()?.id === uid;
+/** Whatever this page has not saved yet (the tour editor's draft) is written before it is left. */
+async function leave(to) {
+  try {
+    await window.GLLeaving?.();
+  } catch (e) {
+    notice = `Your changes could not be saved, so this page stays open. ${e.message}`;
+    return;
+  }
+  location.assign(to);
+}
 
 /* ---------------- server ---------------- */
 async function api(path, method = 'GET', body) {
@@ -250,6 +264,7 @@ async function currentRecords() {
 }
 
 async function send() {
+  if (!stillMe()) return watch();
   const who = uid;
   const text = input.value.trim();
   const attached = files;
@@ -277,7 +292,7 @@ async function send() {
     action = ACTIONS.find((a) => a.name === reply.name);
     const args = action && checkArgs(action, reply.args);
     if (!action || typeof args === 'string') { notice = "I didn't get that. Could you say that another way?"; return; }
-    const label = (kind, id) => found[kind]?.find((r) => r.id === id)?.name;
+    const label = (kind, id, field = 'name') => found[kind]?.find((r) => r.id === id)?.[field];
     if (Object.entries(args).some(([k, v]) => ID_KINDS[k] && !label(ID_KINDS[k], v))) { notice = "I couldn't find that one in your account."; return; }
     answer = {
       id: answer.id, me: false, text: action.card(args, label),
@@ -288,18 +303,20 @@ async function send() {
   input.value = '';
   files = files.filter((f) => !attached.includes(f));
   commit([...items, mine, answer]);
-  // only a look-up runs by itself, and the registry here decides what a look-up is
-  if (action?.approval === 'read') await run(answer.id);
+  // only a look-up runs by itself, and the registry here decides what a look-up is; one that would leave the page
+  // waits for its button
+  if (action?.approval === 'read' && runsHere(action.name)) await run(answer.id);
 }
 
 async function run(id) {
+  if (!stillMe()) return watch();
   const who = uid;
   const card = items.find((i) => i.id === id);
   if (!card?.action) return;
-  // most actions use the app's own screens: go there and carry on, still counting as this one approval
-  if (!appPage() && !ANYWHERE.has(card.action.name)) {
+  // go to the app and carry on there, still counting as this one approval
+  if (!runsHere(card.action.name)) {
     session.set(PENDING, { uid: who, id });
-    location.assign('/');
+    await leave('/');
     return;
   }
   const claim = () => {
@@ -322,7 +339,7 @@ async function run(id) {
   // the result belongs to whoever pressed, even if someone else has signed in since
   commit(settle(who === uid ? items : load(who, store), id, done, crypto.randomUUID()), who);
   if (ACTIONS.find((a) => a.name === name).approval !== 'read' && name !== 'sign_out') api('log', 'POST', { name, args, ok: !done.failed }).catch(() => {});
-  if (done.leave) location.assign(done.leave);
+  if (done.leave) await leave(done.leave);
 }
 
 /* ---------------- who is signed in ---------------- */

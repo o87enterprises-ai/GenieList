@@ -106,17 +106,17 @@
   function myTours() {
     var offline = null;
     return Promise.all([
-      GL.rest('tours?select=id,title,status,slug&order=updated_at.desc').catch(function (e) { offline = e; return []; }),
+      GL.rest('tours?select=id,title,status,slug,updated_at&order=updated_at.desc').catch(function (e) { offline = e; return []; }),
       GLLocal.all(GL.user().id),
     ]).then(function (v) {
       var rows = v[0], local = v[1].sort(function (a, b) { return b.updatedAt - a.updatedAt; });
       var mine = {}; local.forEach(function (r) { if (r.remoteId) mine[r.remoteId] = r; });
       var items = local.filter(function (r) { return !rows.some(function (t) { return t.id === r.remoteId; }); })
-        .map(function (r) { return { id: r.id, title: r.title, note: 'Draft · on this device', draft: { local: r.id } }; })
+        .map(function (r) { return { id: r.id, title: r.title, note: 'Draft · on this device', at: r.updatedAt, draft: { local: r.id } }; })
         .concat(rows.map(function (t) {
           var note = t.status === 'published' ? 'Live' : t.status === 'archived' ? 'Taken down' : 'Draft';
           if (mine[t.id] && mine[t.id].dirty) note += ' · changes on this device';
-          return { id: mine[t.id] ? mine[t.id].id : t.id, title: t.title, note: note, slug: t.status === 'published' && t.slug,
+          return { id: mine[t.id] ? mine[t.id].id : t.id, title: t.title, note: note, at: mine[t.id] ? mine[t.id].updatedAt : t.updated_at, slug: t.status === 'published' && t.slug,
             live: t.status === 'published' && t.id,
             draft: t.status === 'draft' && { local: mine[t.id] && mine[t.id].id, remote: t.id } };   // published tours cannot be deleted here
         }));

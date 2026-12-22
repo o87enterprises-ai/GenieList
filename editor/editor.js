@@ -51,11 +51,22 @@
   }
 
   var saveTimer = null;
+  function keepLocal() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ listing: S.listing, unassigned: S.unassigned, resolved: Array.from(S.resolved), items: S.items })); } catch (e) { /* private mode: edits just won't survive a reload */ }
+  }
+  // the chat leaves the page for some actions: what is still waiting on the timer is written first
+  window.GLLeaving = function () {
+    if (!S) return Promise.resolve();
+    if (TOUR) return saveDraft();
+    clearTimeout(saveTimer); keepLocal();
+    return Promise.resolve();
+  };
   function save() {
     clearTimeout(saveTimer);
+    if (TOUR) rec.dirty = true;
     saveTimer = setTimeout(function () {
-      if (TOUR) { rec.dirty = true; saveDraft().catch(function (e) { toast('Not saved: ' + e.message); }); return; }
-      try { localStorage.setItem(STORE_KEY, JSON.stringify({ listing: S.listing, unassigned: S.unassigned, resolved: Array.from(S.resolved), items: S.items })); } catch (e) { /* private mode: edits just won't survive a reload */ }
+      if (TOUR) { saveDraft().catch(function (e) { toast('Not saved: ' + e.message); }); return; }
+      keepLocal();
     }, 250);
     refreshChrome();
   }

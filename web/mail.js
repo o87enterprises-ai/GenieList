@@ -167,6 +167,11 @@ window.GLMail = (function () {
   // the two downloads, through the plan check. Resolves with nothing once saved, or with why it was not.
   function download(kind) {
     return new Promise(function (res) {
+      // checked before the plan is asked, so nothing is counted for cards that cannot be drawn
+      if (kind === 'pdf' && !studio.subjects().length) {
+        var none = 'Make a page first: postcards use its details and photos.';
+        app.say(none, true); return res(none);
+      }
       GLUse('mail', listKey(), function (message, bad) { app.say(message, bad); res(message); },
         function () { res(kind === 'pdf' ? make() : csv()); });
     });

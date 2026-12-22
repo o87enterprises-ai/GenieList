@@ -67,7 +67,8 @@ test('leads and visits say so where the app does not have them', async () => {
 
 test('records sent to the model carry names only', async () => {
   const out = await records(page());
-  assert.deepEqual(out.leads, [{ id: 'l1', name: 'Ann' }]);
+  assert.deepEqual(out.leads.map((l) => [l.id, l.name]), [['l1', 'Ann']]);
+  assert.ok(!JSON.stringify(out).includes('ann@x.test'));
   assert.ok(!JSON.stringify(out).includes('private words'));
   assert.deepEqual(out.sites, []); // a list that cannot be read is empty, not an error
 });

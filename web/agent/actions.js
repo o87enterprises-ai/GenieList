@@ -36,8 +36,13 @@ const tourId = str('The id of the tour, from the records', 64);
 const siteId = str('The id of the page, from the records', 64);
 const postKey = str('The id of the post, from the records', 64);
 
-// label(kind, id) turns an id into what the person knows it by
+// label(kind, id) turns an id into what the person knows it by; label(kind, id, 'note') gives what is noted beside it
 const q = (label, field, a) => `“${label?.(ID_KINDS[field], a[field]) ?? a[field]}”`;
+const beside = (label, field, a) => { const note = label?.(ID_KINDS[field], a[field], 'note'); return note ? ` (${note})` : ''; };
+// details a page edit writes to the one record the person's pages, ads and posts all read
+const sharedBy = (label, a) => (label?.('sites', a.siteId, 'note') === 'showcase' ? ['name', 'brokerage', 'phone'] : ['name', 'brokerage', 'phone', 'line', 'towns', 'about']).some((k) => a[k]);
+// lowest, highest, step
+const NUMBERS = { price: [1, 1e9, 1], beds: [0, 50, 1], baths: [0, 50, 0.5], sqft: [1, 100_000, 1] };
 const fields = (a, names) => names.filter((k) => a[k]).map((k) => `${k} ${a[k]}`).join('; ');
 
 const A = (name, area, approval, about, inputs, card, covers = []) => ({ name, area, approval, about, fields: inputs, card, covers });
@@ -53,7 +58,7 @@ export const ACTIONS = [
   A('unpublish_tour', 'tours', 'final', 'Take a live tour down, so its public link stops working', { tourId },
     (a, l) => `Take down tour ${q(l, 'tourId', a)}. Its public link stops working for everyone.`, ['rpc:unpublish_tour']),
   A('delete_draft_tour', 'tours', 'final', 'Delete a draft tour and its photos. Published tours cannot be deleted.', { tourId },
-    (a, l) => `Delete the draft tour ${q(l, 'tourId', a)} and its photos, from your account and this device. This cannot be undone.`, ['rest:DELETE tours', 'idb:remove']),
+    (a, l) => `Delete the draft tour ${q(l, 'tourId', a)}${beside(l, 'tourId', a)} and its photos, from your account and this device. This cannot be undone.`, ['rest:DELETE tours', 'idb:remove']),
   A('download_tour_backup', 'tours', 'final', 'Download a backup file of a tour saved on this device', { tourId },
     (a, l) => `Download a backup of tour ${q(l, 'tourId', a)}, with its photos, to this device's downloads`),
   A('restore_tour_backup', 'tours', 'handoff', 'Restore a tour from a backup file they choose', {},
@@ -64,7 +69,7 @@ export const ACTIONS = [
     { look: one('The design', LOOKS), ...siteFields() },
     (a) => `Open a new ${a.look} page form${fields(a, SITE_FIELDS) ? ` filled with: ${fields(a, SITE_FIELDS)}` : ''}. You add the photo and publish.`, ['use:site']),
   A('update_site', 'sites', 'change', 'Change words or details on a page they already made', { siteId, ...siteFields() },
-    (a, l) => `On page ${q(l, 'siteId', a)}, set: ${fields(a, SITE_FIELDS)}`, ['ls:gl_demo_sites', 'ls:gl_demo_agent']),
+    (a, l) => `On page ${q(l, 'siteId', a)}, set: ${fields(a, SITE_FIELDS)}${sharedBy(l, a) ? '. This also changes your details on your other pages, ads and posts.' : ''}`, ['ls:gl_demo_sites', 'ls:gl_demo_agent']),
   A('delete_site', 'sites', 'final', 'Delete a page', { siteId },
     (a, l) => `Delete the page ${q(l, 'siteId', a)} from this device. This cannot be undone.`, ['ls:gl_demo_sites']),
   A('set_look_colours', 'sites', 'change', 'Choose the colours of a design, for new pages and ads. director: ember, violet, emerald. editorial: mono, navy, oxblood. showcase: pearl, sand, sage.',
@@ -73,7 +78,7 @@ export const ACTIONS = [
 
   A('list_leads', 'leads', 'read', 'Show the messages people left, with how to reply', {}, () => 'Show your leads'),
   A('delete_lead', 'leads', 'final', 'Delete one message', { leadId: str('The id of the message, from the records', 64) },
-    (a, l) => `Delete the message from ${q(l, 'leadId', a)} on this device. This cannot be undone.`, ['ls:gl_demo_leads']),
+    (a, l) => `Delete the message from ${q(l, 'leadId', a)}${beside(l, 'leadId', a)} on this device. This cannot be undone.`, ['ls:gl_demo_leads']),
 
   A('show_charts', 'insights', 'read', 'Show visits and leads for the last 14 days', {}, () => 'Show your visit numbers'),
   A('check_websites', 'insights', 'change', 'Check their website beside competitors', { mine: str('Their own website address'), c1: opt('A competitor address'), c2: opt('Another'), c3: opt('Another') },
@@ -182,6 +187,17 @@ export const checkArgs = (a, raw) => {
       if (f.oneOf && !f.oneOf.includes(v)) return `${name} should be one of: ${f.oneOf.join(', ')}.`;
       // ids go into addresses, so nothing that could point them elsewhere
       if (Object.hasOwn(ID_KINDS, name) && !/^[\w-]+$/.test(v)) return `${name} is not a valid id.`;
+    }
+    if (Object.hasOwn(NUMBERS, name)) {
+      const [low, high, step] = NUMBERS[name];
+      const digits = v.replace(/[$,\s]/g, '');
+      const n = Number(digits);
+      if (!/^\d+(\.\d+)?$/.test(digits) || n < low || n > high || n % step) return `${name} should be a number from ${low} to ${high}.`;
+      v = String(n);
+    }
+    if (name === 'state') {
+      if (!/^[a-z]{2}$/i.test(v)) return 'state should be 2 letters, like OR.';
+      v = v.toUpperCase();
     }
     out[name] = v;
   }

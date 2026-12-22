@@ -1,12 +1,14 @@
 // Runs an action the person approved, through the same code the buttons use. The page (`w`) is passed in.
 // Returns { text, href?, hrefLabel?, failed?, leave? }. `leave` is an address to go to once the result is saved.
-import { ACTIONS, PALETTES, NETWORKS, SITE_FIELDS } from './actions.js';
+import { ACTIONS, PALETTES, NETWORKS, SITE_FIELDS, checkArgs } from './actions.js';
 
 /** These need only the database or the browser, so they run on any page. */
 export const ANYWHERE = new Set(['show_plan', 'buy_plan', 'manage_subscription', 'set_theme', 'save_look', 'show_look', 'sign_out']);
 
 const listed = (rows, none) => rows.join('\n') || none;
 const fail = (text) => ({ text, failed: true });
+/** The inputs checked once more, so an unchecked value is never written to a page. */
+const checked = (name, a) => checkArgs(ACTIONS.find((x) => x.name === name), a);
 const when = (t) => new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 const clock = (h) => (h % 12 || 12) + (h < 12 ? ' AM' : ' PM');
 
@@ -59,12 +61,16 @@ const RUN = {
   async list_sites(w) {
     return { text: listed(w.GLSite.all().map((s) => `${s.title} (${s.look}) ${w.location.origin}/s/${s.slug}`), 'You have no pages yet.') };
   },
-  async create_site(w, a) {
+  async create_site(w, args) {
+    const a = checked('create_site', args);
+    if (typeof a === 'string') return fail(a);
     const values = Object.fromEntries(SITE_FIELDS.filter((k) => a[k]).map((k) => [k, a[k]]));
     w.GLSite.start(a.look, values);
     return { text: 'Add your photo, check the words, then press Publish.' };
   },
-  async update_site(w, a) {
+  async update_site(w, args) {
+    const a = checked('update_site', args);
+    if (typeof a === 'string') return fail(a);
     const values = Object.fromEntries(SITE_FIELDS.filter((k) => a[k]).map((k) => [k, a[k]]));
     const changed = w.GLSite.update(a.siteId, values);
     if (!changed) return fail('That page is gone.');
@@ -242,13 +248,13 @@ export async function execute(name, args, w, api) {
   return RUN[name](w, args, api);
 }
 
-/** The person's records, for the model to pick ids from and for cards to name them. Only names: no contacts or messages. */
+/** The person's records, for the model to pick ids from and for cards to name them. No contacts or messages. */
 export async function records(w) {
   const get = async (f) => { try { return (await f()) || []; } catch { return []; } };
   const [tours, sites, leads, posts, subjects] = await Promise.all([
-    get(async () => (await w.GLApp.tours()).items.map((t) => ({ id: t.id, name: t.title || 'Untitled', note: t.note }))),
+    get(async () => (await w.GLApp.tours()).items.map((t) => ({ id: t.id, name: t.title || 'Untitled', note: [t.note, t.at && when(t.at)].filter(Boolean).join(', ') }))),
     get(() => w.GLSite.all().map((s) => ({ id: s.id, name: s.title, note: s.look }))),
-    get(() => w.GL.leads().slice(0, 20).map((l) => ({ id: l.id, name: l.name }))),
+    get(() => w.GL.leads().slice(0, 20).map((l) => ({ id: l.id, name: l.name, note: [l.from, l.at && when(l.at)].filter(Boolean).join(', ') }))),
     get(() => w.GLPost.plan().map((p) => ({ id: p.key, name: `${when(p.when)}, ${p.subject.label}` }))),
     get(() => w.GLStudio.subjects().map((s) => ({ id: s.id, name: s.label, note: s.looks.join('/') }))),
   ]);

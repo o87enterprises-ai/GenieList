@@ -21,5 +21,5 @@ export const looksSecret = (text) =>
     return digits.length >= 13 && digits.length <= 19 && luhn(digits);
   }));
 
-/** In the message or a text file. Pictures are not read. */
-export const secretIn = (message, files) => looksSecret(message) || files.some((f) => f.kind === 'text' && looksSecret(f.data));
+/** In the message, a file's name or a text file. Pictures are not read. */
+export const secretIn = (message, files) => looksSecret(message) || files.some((f) => looksSecret(f.name) || (f.kind === 'text' && looksSecret(f.data)));
