@@ -91,3 +91,10 @@ test('the half-price months are attached once, as the trial ends', async () => {
   await hook(event);
   assert.equal(calls.some((c) => c.method === 'POST' && c.url.includes('api.stripe.com')), false);
 });
+
+test('a subscriber gets GenieList\'s own billing portal, not the account default', async () => {
+  replies = { '/auth/v1/user': { id: 'u1' }, 'status=in.': [{ provider_id: 'sub_1' }], 'subscriptions/sub_1': { customer: 'cus_1' }, 'billing_portal/sessions': { url: 'https://portal.test' } };
+  calls.length = 0;
+  await billing(new Request('https://app.test/api/billing', { method: 'POST' }), { ...env, STRIPE_PORTAL_CONFIG: 'bpc_gl' });
+  assert.equal(new URLSearchParams(calls.at(-1).body).get('configuration'), 'bpc_gl');
+});

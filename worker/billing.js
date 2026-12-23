@@ -53,7 +53,9 @@ async function start(request, env, origin) {
   const [existing] = await liveSubs(env, user.id);
   if (existing) {
     const sub = await stripe(env, 'GET', 'subscriptions/' + existing.provider_id);
-    const portal = await stripe(env, 'POST', 'billing_portal/sessions', { customer: sub.customer, return_url: origin + '/' });
+    const portal = await stripe(env, 'POST', 'billing_portal/sessions', {
+      customer: sub.customer, return_url: origin + '/', ...(env.STRIPE_PORTAL_CONFIG && { configuration: env.STRIPE_PORTAL_CONFIG }),
+    });
     return json({ url: portal.url });
   }
 
