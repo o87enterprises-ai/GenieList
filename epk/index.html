@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GenieList — Real Estate Listing Genie</title>
-  <meta name="description" content="Turn the photos and floor plan you already have into an interactive tour buyers can't scroll past. No 360 camera. No re-shoot. First month free.">
+  <meta name="description" content="Turn the photos and floor plan you already have into an interactive tour buyers can't scroll past. Plus private buyer and seller pages. First month free.">
   <meta property="og:title" content="GenieList — Real Estate Listing Genie">
   <meta property="og:description" content="Turn your existing listing photos and floor plan into an interactive tour. First month free, no upfront fee, then 50% off for 3 months.">
   <meta property="og:type" content="website">
@@ -42,7 +42,8 @@
     <nav class="site-nav" aria-label="Primary">
       <a href="#live-tour">Live tour</a>
       <a href="#mini-tours">Rooms</a>
-      <a href="#new-tour">New</a>
+      <a href="#clients">Clients</a>
+      <a href="#new-tour">Assistant</a>
       <a href="#final-examples">Final listings</a>
       <a href="#offer">Offer</a>
     </nav>
@@ -112,11 +113,12 @@
             <button type="button" class="tile" data-shot="tour" data-label="3D floor plan tour" aria-pressed="true"><span>01</span><strong>Tour</strong></button>
             <button type="button" class="tile" data-shot="site" data-label="Listing website" aria-pressed="false"><span>02</span><strong>Site</strong></button>
             <button type="button" class="tile" data-shot="leads" data-label="Leads inbox (sample data)" aria-pressed="false"><span>03</span><strong>Leads</strong></button>
-            <button type="button" class="tile" data-shot="ads" data-label="Square ad" aria-pressed="false"><span>04</span><strong>Ads</strong></button>
-            <button type="button" class="tile" data-shot="post" data-label="Social story" aria-pressed="false"><span>05</span><strong>Post</strong></button>
-            <button type="button" class="tile" data-shot="mail" data-label="Postcard" aria-pressed="false"><span>06</span><strong>Mail</strong></button>
-            <button type="button" class="tile" data-shot="charts" data-label="Visits and leads (sample data)" aria-pressed="false"><span>07</span><strong>Charts</strong></button>
-            <button type="button" class="tile" data-shot="performance" data-label="Website check (sample data)" aria-pressed="false"><span>08</span><strong>Performance</strong></button>
+            <button type="button" class="tile" data-shot="clients" data-label="Buyer and seller pages (sample data)" aria-pressed="false"><span>04</span><strong>Clients</strong></button>
+            <button type="button" class="tile" data-shot="ads" data-label="Square ad" aria-pressed="false"><span>05</span><strong>Ads</strong></button>
+            <button type="button" class="tile" data-shot="post" data-label="Social story" aria-pressed="false"><span>06</span><strong>Post</strong></button>
+            <button type="button" class="tile" data-shot="mail" data-label="Postcard" aria-pressed="false"><span>07</span><strong>Mail</strong></button>
+            <button type="button" class="tile" data-shot="charts" data-label="Visits and leads (sample data)" aria-pressed="false"><span>08</span><strong>Charts</strong></button>
+            <button type="button" class="tile" data-shot="performance" data-label="Website check (sample data)" aria-pressed="false"><span>09</span><strong>Performance</strong></button>
           </div>
         </aside>
       </div>
@@ -214,11 +216,36 @@
       </div>
     </section>
 
+    <!-- 5a. CLIENT PAGES -->
+    <section class="section section-dark" id="clients" aria-labelledby="clients-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow">New: client pages</p>
+          <h2 id="clients-title">One private link each.</h2>
+        </div>
+        <div class="client-grid">
+          <figure class="client-card reveal">
+            <img src="assets/clients/showing.jpg" alt="Buyer page: a showing with a satellite map, Directions and turn-by-turn buttons" width="750" height="950" loading="lazy">
+            <figcaption><h3>Buyers</h3><ul class="check-list"><li>Map and Google directions</li><li>Request a showing</li><li>Add to Google Calendar</li></ul></figcaption>
+          </figure>
+          <figure class="client-card reveal">
+            <img src="assets/clients/seller.jpg" alt="Seller page: tour views, inquiries and a get-ready checklist" width="750" height="950" loading="lazy">
+            <figcaption><h3>Sellers</h3><ul class="check-list"><li>Tour views and inquiries</li><li>Confirm or move showings</li><li>Get-ready checklist</li></ul></figcaption>
+          </figure>
+          <figure class="client-card reveal">
+            <img src="assets/clients/messages.jpg" alt="Messages between a seller and their agent" width="750" height="950" loading="lazy">
+            <figcaption><h3>You</h3><ul class="check-list"><li>Two-way messages</li><li>No password for clients</li><li>Stage and notes in one place</li></ul></figcaption>
+          </figure>
+        </div>
+        <p class="tour-note">Sample data.</p>
+      </div>
+    </section>
+
     <!-- 5b. NEW IN THE APP -->
     <section class="section section-dark" id="new-tour" aria-labelledby="new-title">
       <div class="container">
         <div class="section-head reveal">
-          <p class="eyebrow">New in the app</p>
+          <p class="eyebrow">The assistant</p>
           <h2 id="new-title">Ask. Approve. Done.</h2>
         </div>
 
@@ -232,7 +259,7 @@
         <div class="nt-panel glass-card" role="tabpanel" id="nt-0" aria-labelledby="nt-tab-0">
           <div>
             <h3>Just ask.</h3>
-            <p>Type what you want done, or attach a photo or file. It runs on your own free Groq key, and you can save more than one.</p>
+            <ul class="check-list"><li>Type it, or attach a photo</li><li>Listing descriptions and follow-ups</li><li>Your own AI key, many providers</li></ul>
           </div>
           <div class="nt-chat"><p class="nt-me">What listings do I have?</p><p>12 Oak Street and 2 more. Which one shall we work on?</p><p class="nt-me">Save my style: navy and gold</p></div>
         </div>
@@ -240,7 +267,7 @@
         <div class="nt-panel glass-card" role="tabpanel" id="nt-1" aria-labelledby="nt-tab-1" hidden>
           <div>
             <h3>You say yes first.</h3>
-            <p>Changes show up as a card. Nothing is changed, sent or published until you press Approve.</p>
+            <ul class="check-list"><li>Every change is a card</li><li>Nothing happens until you approve</li></ul>
           </div>
           <div class="nt-chat"><p class="nt-me">Save my style: navy and gold</p><div class="nt-card">Save your look: colors navy and gold<span><i>Cancel</i><b>Approve</b></span></div></div>
         </div>
@@ -248,7 +275,7 @@
         <div class="nt-panel glass-card" role="tabpanel" id="nt-2" aria-labelledby="nt-tab-2" hidden>
           <div>
             <h3>Buyers write to you.</h3>
-            <p>Every public tour has an “Ask about this home” button. Messages land in Leads, one tap from a reply.</p>
+            <ul class="check-list"><li>“Ask about this home” on every tour</li><li>Status, notes, follow-up date</li><li>One tap to reply</li></ul>
           </div>
           <div class="nt-chat"><p class="nt-ask">Ask about this home</p><div class="nt-card">Sample buyer<small>12 Oak Street · just now</small><em>Is there a showing this weekend?</em></div></div>
         </div>
@@ -256,7 +283,7 @@
         <div class="nt-panel glass-card" role="tabpanel" id="nt-3" aria-labelledby="nt-tab-3" hidden>
           <div>
             <h3>See what lands.</h3>
-            <p>Tour views and the leads they bring, for the last 14 days.</p>
+            <ul class="check-list"><li>Tour views and leads</li><li>Last 14 days</li></ul>
           </div>
           <div class="nt-chat"><div class="nt-stats"><div><b>53</b>Tour views</div><div><b>3</b>Leads</div></div><div class="nt-bars" role="img" aria-label="Sample bar chart of tour views over 14 days"><u style="height:14%"></u><u style="height:24%"></u><u style="height:19%"></u><u style="height:33%"></u><u style="height:29%"></u><u style="height:43%"></u><u style="height:38%"></u><u style="height:57%"></u><u style="height:48%"></u><u style="height:67%"></u><u style="height:62%"></u><u style="height:86%"></u><u style="height:76%"></u><u style="height:100%"></u></div></div>
         </div>
@@ -341,6 +368,7 @@
               <li>Tour from your photos</li>
               <li>One link everywhere</li>
               <li>Visits and leads</li>
+              <li>Private seller page</li>
             </ul>
 
             <a class="btn btn-violet" data-signup data-role="selling"
@@ -355,7 +383,7 @@
             <ul class="check-list">
               <li>Tour any home you show</li>
               <li>Send one link</li>
-              <li>Keep clients engaged</li>
+              <li>Private buyer page</li>
             </ul>
 
             <a class="btn btn-violet" data-signup data-role="buying"
@@ -434,6 +462,7 @@
           <details><summary>My existing photos?</summary><p>Yes.</p></details>
           <details><summary>After the free month?</summary><p>50% off for 3 months. Cancel anytime.</p></details>
           <details><summary>Buying agents too?</summary><p>Yes.</p></details>
+          <details><summary>Do clients need an account?</summary><p>No. They open a private link.</p></details>
         </div>
       </div>
     </section>
@@ -452,6 +481,7 @@
 
       <div class="footer-links">
         <a href="#live-tour">Live tour</a>
+        <a href="#clients">Client pages</a>
         <a href="#final-examples">Final listing examples</a>
         <a href="#offer">Prelaunch offer</a>
         <a data-signup data-role="selling"

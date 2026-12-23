@@ -21,7 +21,7 @@ export const PALETTES = { director: ['ember', 'violet', 'emerald'], editorial: [
 export const FORMATS = ['square', 'tall', 'story', 'flyer'];
 export const NETWORKS = ['facebook', 'instagram', 'linkedin', 'tiktok', 'x'];
 export const RESULTS = ['quiet', 'okay', 'great', 'not posted'];
-export const PAGES = ['home', 'tours', 'sites', 'leads', 'charts', 'performance', 'ads', 'posts', 'mail', 'settings', 'walkthrough'];
+export const PAGES = ['home', 'tours', 'sites', 'leads', 'clients', 'charts', 'performance', 'ads', 'posts', 'mail', 'settings', 'walkthrough'];
 export const LEAD_STATUS = ['new', 'contacted', 'touring', 'offer', 'closed', 'lost'];
 export const SITE_FIELDS = ['name', 'brokerage', 'phone', 'line', 'towns', 'about', 'address', 'city', 'state', 'zip', 'price', 'beds', 'baths', 'sqft', 'blurb'];
 
