@@ -4,6 +4,7 @@ import { ACTIONS, ID_KINDS, checkArgs } from './actions.js';
 import { execute, records, ANYWHERE } from './execute.js';
 import { approve, dismiss, load, save, settle, turns } from './history.js';
 import { ACCEPT, checkFiles, forModel, readFiles } from './files.js';
+import { PROVIDERS } from './providers.js';
 import { SECRET_REPLY, secretIn } from './safety.js';
 
 const GL = window.GL;
@@ -88,7 +89,7 @@ const head = el('div', 'gla-head');
 let adding = false; // the key form, reopened to add more keys
 const addKey = button('Add key', 'gla-link', () => { adding = !adding; notice = ''; render(); });
 const removeKey = button('Remove keys', 'gla-link', async () => {
-  if (!confirm('Remove all your Groq keys? The assistant stops until you add one again.')) return;
+  if (!confirm('Remove all your AI keys? The assistant stops until you add one again.')) return;
   try { await api('key', 'DELETE'); status = { on: true, has: false }; notice = ''; } catch (e) { notice = e.message; }
   render();
 });
@@ -142,13 +143,21 @@ const step = (paths, text) => {
   li.append(pic, words);
   return li;
 };
+const signUp = (id) => {
+  const a = el('a', '', PROVIDERS[id].name);
+  a.href = PROVIDERS[id].keys;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  return a;
+};
+const listOf = (free) => Object.keys(PROVIDERS).filter((id) => PROVIDERS[id].free === free).flatMap((id, i) => (i ? [', ', signUp(id)] : [signUp(id)]));
 const link = el('a', '', 'console.groq.com/keys');
 link.href = 'https://console.groq.com/keys';
 link.target = '_blank';
 link.rel = 'noopener noreferrer';
 const steps = el('ol');
 steps.append(
-  step('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.500-6 8-6s8 2 8 6"/>', ['Sign up, free, at ', link]),
+  step('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.500-6 8-6s8 2 8 6"/>', ['New to this? Sign up, free, at ', link]),
   step('<circle cx="8" cy="12" r="4"/><path d="M12 12h9M17 12v4M21 12v3"/>', ['Press “Create API Key” and copy it']),
   step('<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h4"/>', ['Paste it here']),
 );
@@ -156,11 +165,27 @@ const keyForm = el('form');
 const keyInput = el('input');
 keyInput.type = 'password';
 keyInput.autocomplete = 'off';
-keyInput.placeholder = 'gsk_… (one or several)';
-keyInput.setAttribute('aria-label', 'Your Groq keys');
+keyInput.placeholder = 'Paste a key';
+keyInput.setAttribute('aria-label', 'Your AI keys');
+const keyFrom = el('select');
+keyFrom.setAttribute('aria-label', 'Which provider the key is from');
+[['', 'Detect provider from key'], ...Object.keys(PROVIDERS).map((id) => [id, PROVIDERS[id].name]), ['custom', 'Other (OpenAI-compatible)']]
+  .forEach(([value, label]) => { const o = el('option', '', label); o.value = value; keyFrom.append(o); });
+const keyUrl = el('input');
+keyUrl.type = 'url';
+keyUrl.placeholder = 'https://…/v1';
+keyUrl.setAttribute('aria-label', 'Provider address');
+keyUrl.hidden = true;
+const keyModel = el('input');
+keyModel.placeholder = 'Model (optional)';
+keyModel.setAttribute('aria-label', 'Model name');
+keyFrom.onchange = () => {
+  keyUrl.hidden = keyFrom.value !== 'custom';
+  keyModel.placeholder = keyFrom.value === 'custom' ? 'Model name' : 'Model (optional)';
+};
 const keyGo = el('button', 'gla-btn', 'Save key');
 keyGo.type = 'submit';
-keyForm.append(keyInput, keyGo);
+keyForm.append(keyFrom, keyInput, keyUrl, keyModel, keyGo);
 keyForm.onsubmit = (e) => {
   e.preventDefault();
   locked(async () => {
@@ -169,7 +194,7 @@ keyForm.onsubmit = (e) => {
     notice = 'Testing your key…';
     render();
     try {
-      const { count } = await api('key', 'POST', { key });
+      const { count } = await api('key', 'POST', { key, provider: keyFrom.value, url: keyUrl.value.trim(), model: keyModel.value.trim() });
       keyInput.value = '';
       status = { on: true, has: true, count };
       adding = false;
@@ -179,8 +204,12 @@ keyForm.onsubmit = (e) => {
     }
   });
 };
-guide.append(el('p', '', 'The assistant runs on your own free Groq key. It takes two minutes.'), steps, keyForm,
-  el('p', 'gla-small', 'Your key is stored encrypted and never shown again.'));
+const small = (...parts) => { const p = el('p', 'gla-small'); p.append(...parts); return p; };
+guide.append(el('p', '', 'The assistant runs on your own AI key. A free one takes two minutes.'), steps, keyForm,
+  small('Free plans: ', ...listOf(true), '.'),
+  small('Paid: ', ...listOf(false), '.'),
+  small('Add one key from each of several providers and when one hits its limit the next is used. Keep to one account per provider, as their terms ask. Free plans may use what you send to improve their models.'),
+  small('Your key is stored encrypted and never shown again.'));
 
 panel.append(head, log, guide, note, composer);
 root.append(panel, bubble);
@@ -203,7 +232,7 @@ function message(item) {
   const a = item.action;
   if (a) box.classList.add('gla-card', a.approval);
   box.appendChild(el('p', '', item.text));
-  if (item.href && /^https:\/\//.test(item.href)) {
+  if (item.href && /^(https:\/\/|mailto:|sms:)/.test(item.href)) {
     const go = el('a', '', item.hrefLabel || 'Open');
     go.href = item.href;
     go.target = '_blank';

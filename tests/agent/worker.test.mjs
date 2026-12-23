@@ -81,7 +81,7 @@ test('chat picks an area, sees only its actions, and only proposes', async () =>
   assert.deepEqual(out.body, { kind: 'action', name: 'delete_lead', args: { leadId: 'l1' } });
   assert.equal(w.sent.length, 2);
   assert.deepEqual(w.sent[0].body.tools.map((t) => t.function.name), ['choose_area']);
-  assert.deepEqual(w.sent[1].body.tools.map((t) => t.function.name), ['list_leads', 'delete_lead']);
+  assert.deepEqual(w.sent[1].body.tools.map((t) => t.function.name), ['list_leads', 'update_lead', 'draft_reply', 'delete_lead']);
   assert.equal(w.sent[1].body.model, 'qwen/qwen3.8-27b');
   assert.equal(w.sent[1].body.reasoning_effort, 'none');
   // records are flattened and go in as material, not in the system prompt

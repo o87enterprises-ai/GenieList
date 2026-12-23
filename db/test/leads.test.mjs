@@ -84,3 +84,22 @@ test('visits are counted by the hour and seen only by the owner', async () => {
   assert.deepEqual(mine, [{ n: 2, source: '12 Oak St' }]);
   assert.deepEqual(await rows(db, 'authenticated', bob, 'select * from public.tour_visits'), []);
 });
+
+test('0012: an owner can follow up their own lead but not rewrite what the visitor sent', async () => {
+  const db = new PGlite();
+  await db.exec(`create role anon nologin; create role authenticated nologin; create schema auth;
+    create table auth.users (id uuid primary key default gen_random_uuid());
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    grant usage on schema public, auth to anon, authenticated;
+    create table public.tour_leads (id uuid primary key default gen_random_uuid(), owner_id uuid not null, name text);
+    alter table public.tour_leads enable row level security;
+    create policy r on public.tour_leads for select to authenticated using (owner_id = auth.uid());
+    grant all on public.tour_leads to anon, authenticated;`);
+  await db.exec(readFileSync(new URL('../migrations/0012_crm.sql', import.meta.url), 'utf8'));
+  const [me, other] = ['11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222'];
+  await db.query(`insert into tour_leads (owner_id, name) values ($1, 'mine'), ($2, 'theirs')`, [me, other]);
+  await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [me]);
+  await db.exec('set role authenticated');
+  assert.equal((await db.query(`update tour_leads set status = 'contacted', follow_up = '2026-05-30' returning name`)).rows.map((r) => r.name).join(), 'mine');
+  await assert.rejects(db.query(`update tour_leads set name = 'x'`), /permission denied/);
+});

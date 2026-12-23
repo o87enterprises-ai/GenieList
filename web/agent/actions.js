@@ -6,9 +6,9 @@
 // nor a line in EXCLUDED.
 
 export const AREAS = {
-  tours: '3D tours: list, new, edit, publish, take down, delete a draft, backups',
-  sites: 'websites and pages: list, make, change, delete, colours',
-  leads: 'messages from buyers: list, delete',
+  tours: '3D tours: list, new, edit, write the listing description, publish, take down, delete a draft, backups',
+  sites: 'websites and pages: list, make, change, delete, colours, search optimization (SEO)',
+  leads: 'buyers who got in touch (CRM): list, status, notes, follow-up dates, draft a reply, delete',
   insights: 'visit charts, and checking a website against competitors',
   ads: 'ad pictures and flyers: list, download',
   posts: 'social media posts: schedule, words, pictures, reminders, ratings',
@@ -22,6 +22,7 @@ export const FORMATS = ['square', 'tall', 'story', 'flyer'];
 export const NETWORKS = ['facebook', 'instagram', 'linkedin', 'tiktok', 'x'];
 export const RESULTS = ['quiet', 'okay', 'great', 'not posted'];
 export const PAGES = ['home', 'tours', 'sites', 'leads', 'charts', 'performance', 'ads', 'posts', 'mail', 'settings', 'walkthrough'];
+export const LEAD_STATUS = ['new', 'contacted', 'touring', 'offer', 'closed', 'lost'];
 export const SITE_FIELDS = ['name', 'brokerage', 'phone', 'line', 'towns', 'about', 'address', 'city', 'state', 'zip', 'price', 'beds', 'baths', 'sqft', 'blurb'];
 
 const str = (about, max = 200) => ({ type: 'string', about, max, required: true });
@@ -57,6 +58,9 @@ export const ACTIONS = [
     () => 'Open “New tour” so you can add the floor plan and photos', ['idb:put', 'idb:putPhoto']),
   A('edit_tour', 'tours', 'handoff', 'Open the tour editor: rooms, photos, floor plan, details, preview', { tourId },
     (a, l) => `Open the editor for tour ${q(l, 'tourId', a)}`, ['rest:POST tours', 'rest:PATCH tours']),
+  A('write_listing', 'tours', 'change', 'Write the listing description for one tour yourself and save it to that tour. Use only the facts given for the tour and in this chat: never claim a condition, upgrade, view, rarity or urgency that nobody stated. Put the whole finished description in words.',
+    { tourId, words: str('The finished description, 2 to 5 sentences', 900) },
+    (a, l) => `Set the description of tour ${q(l, 'tourId', a)} to: ${a.words}`, ['idb:put']),
   A('publish_tour', 'tours', 'final', 'Publish a tour. Opens the editor, where they press Publish.', { tourId },
     (a, l) => `Open the editor to publish tour ${q(l, 'tourId', a)} at a public link anyone can open. You press Publish there.`, ['rpc:consume_publish', 'storage:upload']),
   A('unpublish_tour', 'tours', 'final', 'Take a live tour down, so its public link stops working', { tourId },
@@ -82,11 +86,16 @@ export const ACTIONS = [
     (a, l) => `On page ${q(l, 'siteId', a)}, set: ${fields(a, SITE_FIELDS)}${sharedBy(l, a) ? '. This also changes your details on your other pages, ads and posts.' : ''}`, ['ls:gl_demo_sites', 'ls:gl_demo_agent']),
   A('delete_site', 'sites', 'final', 'Delete a page', { siteId },
     (a, l) => `Delete the page ${q(l, 'siteId', a)} and take it off the web. This cannot be undone.`, ['ls:gl_demo_sites']),
+  A('check_page_search', 'sites', 'read', 'Check their pages for search engines (SEO) and say what to add or improve', {}, () => 'Check your pages for search'),
   A('set_look_colours', 'sites', 'change', 'Choose the colours of a design, for new pages and ads. director: ember, violet, emerald. editorial: mono, navy, oxblood. showcase: pearl, sand, sage.',
     { look: one('The design', LOOKS), palette: one('The colours', Object.values(PALETTES).flat()) },
     (a) => `Use the ${a.palette} colours for the ${a.look} design`, ['ls:gl_demo_palette']),
 
   A('list_leads', 'leads', 'read', 'Show the messages people left, with how to reply', {}, () => 'Show your leads'),
+  A('update_lead', 'leads', 'change', 'Record where a lead stands: status, a note, or the date to follow up', { leadId: str('The id of the message, from the records', 64), status: one('Where they stand', LEAD_STATUS, false), note: opt('Private note to keep on this lead', 500), followUp: opt('Date to get back to them, as YYYY-MM-DD', 10) },
+    (a, l) => `Update the lead ${q(l, 'leadId', a)}: ${[a.status && `status ${a.status}`, a.note && `note “${a.note}”`, a.followUp && `follow up on ${a.followUp}`].filter(Boolean).join(', ')}`, ['rest:PATCH tour_leads']),
+  A('draft_reply', 'leads', 'change', 'Write a reply to a lead yourself. Nothing is sent: they get a button that opens their own email or text app with it filled in.', { leadId: str('The id of the message, from the records', 64), words: str('The finished reply, short and friendly, only true facts', 800) },
+    (a, l) => `Prepare this reply to ${q(l, 'leadId', a)} (you send it yourself): ${a.words}`),
   A('delete_lead', 'leads', 'final', 'Delete one message', { leadId: str('The id of the message, from the records', 64) },
     (a, l) => `Delete the message from ${q(l, 'leadId', a)}${beside(l, 'leadId', a)} on this device. This cannot be undone.`, ['ls:gl_demo_leads']),
 
@@ -177,10 +186,10 @@ const WORDS = [
   ['ads', /\b(ads?|advert\w*|flyers?)\b/i],
   ['posts', /\b(posts?|caption|instagram|tiktok|linkedin)\b/i],
   ['mail', /\b(mail\w*|postcards?)\b/i],
-  ['leads', /\b(leads?|buyers?|messages?)\b/i],
+  ['leads', /\b(leads?|buyers?|messages?|follow[- ]?ups?|crm)\b/i],
   ['insights', /\b(charts?|visits?|traffic|competitors?|performance)\b/i],
-  ['tours', /\btours?\b/i],
-  ['sites', /\b(web ?sites?|sites?|web ?page|home ?page)\b/i],
+  ['tours', /\b(tours?|listing descriptions?)\b/i],
+  ['sites', /\b(web ?sites?|sites?|web ?page|home ?page|seo|search engines?)\b/i],
   ['account', /\b(plans?|billing|subscri\w+|theme|settings|dark mode|light mode|sign ?out|log ?out|walkthrough|my (look|style))\b/i],
 ];
 export const areaOf = (text) => {
@@ -228,6 +237,8 @@ export const checkArgs = (a, raw) => {
   if (a.name === 'update_site' && !SITE_FIELDS.some((k) => out[k])) return 'Nothing to change.';
   if (a.name === 'save_look' && !Object.keys(out).length) return 'Nothing to save.';
   if (a.name === 'set_postcard' && !Object.keys(out).length) return 'Nothing to set.';
+  if (a.name === 'update_lead' && !(out.status || out.note || out.followUp)) return 'Nothing to change.';
+  if (out.followUp && !(/^\d{4}-\d{2}-\d{2}$/.test(out.followUp) && !Number.isNaN(Date.parse(out.followUp)))) return 'followUp should be a date like 2026-05-30.';
   if (a.name === 'set_look_colours' && !PALETTES[out.look].includes(out.palette)) return `${out.look} has no ${out.palette} colours.`;
   return out;
 };

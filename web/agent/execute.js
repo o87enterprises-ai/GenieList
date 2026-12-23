@@ -76,6 +76,18 @@ const RUN = {
   },
   async restore_tour_backup(w) { w.GLApp.open('Tour'); return { text: 'Press “Restore a backup” under your tours and pick the file.' }; },
 
+  async write_listing(w, args) {
+    const a = checked('write_listing', args);
+    if (typeof a === 'string') return fail(a);
+    const rec = (await w.GLLocal.all(w.GL.user().id)).find((r) => r.id === a.tourId || r.remoteId === a.tourId);
+    const home = rec?.draft?.listing?.property;
+    if (!home) return { text: `${a.words}\n\nThis tour has no draft on this device, so paste that into Description in its editor.` };
+    home.blurb = a.words;
+    rec.dirty = true;
+    await w.GLLocal.put(rec);
+    return { text: 'Saved the description to the tour on this device. Publish it from the editor to show it online.' };
+  },
+
   async list_sites(w) {
     return { text: listed(w.GLSite.all().map((s) => `${s.title} (${s.look}) ${s.url || `${w.location.origin}/s/${s.slug}`}`), 'You have no pages yet.') };
   },
@@ -137,6 +149,24 @@ const RUN = {
     w.GLApp.open('Site');
     return { text: 'Page deleted.' };
   },
+  async check_page_search(w) {
+    const pages = w.GLSite.all();
+    if (!pages.length) return { text: 'You have no pages yet, so there is nothing to check.' };
+    let me = {};
+    try { me = JSON.parse(w.localStorage.getItem('gl_demo_agent')) || {}; } catch { /* no saved details */ }
+    const rows = pages.map((s) => {
+      const tips = [];
+      if (s.home) {
+        if (String(s.home.blurb || '').length < 120) tips.push('write a description of at least 120 characters (it shows under the link in search)');
+        if (!s.home.city) tips.push('add the city');
+      } else {
+        if (!me.towns) tips.push('name the towns you serve');
+        if (String(me.about || '').length < 120) tips.push('add an about paragraph of at least 120 characters');
+      }
+      return `${s.title}: ${tips.length ? tips.join('; ') : 'has what search needs'}`;
+    });
+    return { text: rows.join('\n') };
+  },
   async set_look_colours(w, a) {
     if (!PALETTES[a.look]?.includes(a.palette)) return fail('That design has no such colours.');
     w.GLPalettes.keep(a.look, a.palette);
@@ -146,7 +176,34 @@ const RUN = {
   async list_leads(w) {
     if (!w.GL.leads) return fail(NOT_YET);
     await w.GL.refresh?.();
-    return { text: listed(w.GL.leads().slice(0, 30).map((r) => `${r.name}, ${r.reach} (${r.from}, ${when(r.at)})${r.message ? `: ${r.message}` : ''}`), 'No messages yet.') };
+    const extra = (r) => [r.status && r.status !== 'new' && r.status, r.followUp && `follow up ${r.followUp}`, r.notes && `note: ${r.notes}`].filter(Boolean).join(', ');
+    return { text: listed(w.GL.leads().slice(0, 30).map((r) => `${r.name}, ${r.reach} (${r.from}, ${when(r.at)})${r.message ? `: ${r.message}` : ''}${extra(r) ? ` [${extra(r)}]` : ''}`), 'No messages yet.') };
+  },
+  async update_lead(w, args) {
+    const a = checked('update_lead', args);
+    if (typeof a === 'string') return fail(a);
+    if (!w.GL.updateLead) return fail(NOT_YET);
+    const change = {};
+    if (a.status) change.status = a.status;
+    if (a.note) change.notes = a.note;
+    if (a.followUp) change.follow_up = a.followUp;
+    await w.GL.updateLead(a.leadId, change);
+    w.GLApp.open('Leads');
+    return { text: 'Lead updated.' };
+  },
+  async draft_reply(w, args) {
+    const a = checked('draft_reply', args);
+    if (typeof a === 'string') return fail(a);
+    if (!w.GL.leads) return fail(NOT_YET);
+    await w.GL.refresh?.();
+    const lead = w.GL.leads().find((r) => r.id === a.leadId);
+    if (!lead) return fail('That message is gone.');
+    // what the visitor typed only ever becomes an address or digits
+    const mail = lead.reach.indexOf('@') > 0;
+    const digits = lead.reach.replace(/[^\d+]/g, '');
+    if (!mail && digits.length < 7) return { text: a.words };
+    const href = mail ? `mailto:${encodeURIComponent(lead.reach).replace('%40', '@')}?subject=${encodeURIComponent('Your message')}&body=${encodeURIComponent(a.words)}` : `sms:${digits}?&body=${encodeURIComponent(a.words)}`;
+    return { text: a.words, href, hrefLabel: mail ? 'Open email' : 'Open text message' };
   },
   async delete_lead(w, a) {
     if (!w.GL.removeLead) return fail(NOT_YET);
@@ -327,5 +384,14 @@ export async function records(w) {
     get(() => w.GLPost.plan().map((p) => ({ id: p.key, name: `${when(p.when)}, ${p.subject.label}` }))),
     get(() => w.GLStudio.subjects().map((s) => ({ id: s.id, name: s.label, note: s.looks.join('/') }))),
   ]);
+  // what a description may be written from: the facts saved on the tour
+  await get(async () => {
+    for (const r of await w.GLLocal.all(w.GL.user().id)) {
+      const p = r.draft?.listing?.property;
+      const row = p && tours.find((t) => t.id === r.id || t.id === r.remoteId);
+      if (!row) continue;
+      row.facts = [p.address, p.city, p.beds && `${p.beds} bed`, p.baths && `${p.baths} bath`, p.sqft && `${p.sqft} sq ft`, p.price && `$${p.price}`, p.built && `built ${p.built}`, ...(p.features || [])].filter(Boolean).join(', ').slice(0, 300);
+    }
+  });
   return { tours: tours.slice(0, 20), sites: sites.slice(0, 20), leads, posts, subjects: subjects.slice(0, 20) };
 }
