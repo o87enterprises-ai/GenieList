@@ -203,7 +203,7 @@ function message(item) {
   const a = item.action;
   if (a) box.classList.add('gla-card', a.approval);
   box.appendChild(el('p', '', item.text));
-  if (item.href && /^https:\/\//.test(item.href)) {
+  if (item.href && /^(https:\/\/|mailto:|sms:)/.test(item.href)) {
     const go = el('a', '', item.hrefLabel || 'Open');
     go.href = item.href;
     go.target = '_blank';

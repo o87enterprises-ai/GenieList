@@ -61,11 +61,11 @@ window.GL = (function () {
   function refresh() {
     var who = owner(), since = new Date(Date.now() - 15 * 864e5).toISOString();
     return Promise.all([
-      authed('/rest/v1/tour_leads?select=id,created_at,source,name,reach,message&order=created_at.desc&limit=500'),
+      authed('/rest/v1/tour_leads?select=*&order=created_at.desc&limit=500'),
       authed('/rest/v1/tour_visits?select=hour,n,source&hour=gte.' + since + '&order=hour.desc&limit=1000'),
       authed('/rest/v1/site_visits?select=hour,n,source&hour=gte.' + since + '&order=hour.desc&limit=1000'),
     ]).then(function (got) {
-      leadRows = got[0].map(function (r) { return { id: r.id, at: Date.parse(r.created_at), from: r.source, name: r.name, reach: r.reach, message: r.message || '' }; });
+      leadRows = got[0].map(function (r) { return { id: r.id, at: Date.parse(r.created_at), from: r.source, name: r.name, reach: r.reach, message: r.message || '', status: r.status || 'new', notes: r.notes || '', followUp: r.follow_up || '' }; });
       visitRows = [];
       [['tour', got[1]], ['site', got[2]]].forEach(function (pair) {
         pair[1].forEach(function (r) { for (var i = 0; i < r.n; i++) visitRows.push({ at: Date.parse(r.hour), kind: pair[0], name: r.source }); });
@@ -78,7 +78,21 @@ window.GL = (function () {
       .then(function () { leadRows = leadRows.filter(function (r) { return r.id !== id; }); });
   }
 
+  // change: { status, notes, follow_up }
+  function updateLead(id, change) {
+    return authed('/rest/v1/tour_leads?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: change })
+      .then(function () {
+        leadRows.forEach(function (r) {
+          if (r.id !== id) return;
+          if ('status' in change) r.status = change.status;
+          if ('notes' in change) r.notes = change.notes || '';
+          if ('follow_up' in change) r.followUp = change.follow_up || '';
+        });
+      });
+  }
+
   return {
+    updateLead: updateLead,
     refresh: refresh,
     leads: function () { return mine(leadRows); },
     visits: function () { return mine(visitRows); },

@@ -32,7 +32,7 @@ test('refresh loads leads and visits in the shape the screens use', async () => 
   const { GL } = app();
   assert.equal(GL.leads().length, 0);
   await GL.refresh();
-  assert.deepEqual({ ...GL.leads()[0] }, { id: 'l1', at: Date.parse('2026-12-20T10:00:00Z'), from: '12 Oak St', name: 'Cy', reach: 'cy@example.com', message: '' });
+  assert.deepEqual({ ...GL.leads()[0] }, { id: 'l1', at: Date.parse('2026-12-20T10:00:00Z'), from: '12 Oak St', name: 'Cy', reach: 'cy@example.com', message: '', status: 'new', notes: '', followUp: '' });
   assert.equal(GL.visits().length, 3);
   assert.equal(GL.visits()[0].kind, 'tour');
   assert.equal(GL.visits()[0].name, '12 Oak St');

@@ -7,6 +7,32 @@ import { cloudflare } from './cloudflare.js';
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const SLUG = /^\/(t|api\/t)\/([a-z0-9-]{1,120})\/?$/;
 
+// Search engines and link previews do not run the page's script, so the title and description go in on the server.
+const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+export function withMeta(html, { title, description, data }) {
+  const text = String(description || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  // the first picture that already has a full address
+  const image = /https:\/\/[^"\\\s]+\.(?:jpe?g|png|webp)/i.exec(JSON.stringify(data ?? {}))?.[0];
+  const tags = [
+    `<title>${escape(title)}</title>`,
+    text && `<meta name="description" content="${escape(text)}">`,
+    `<meta property="og:title" content="${escape(title)}">`,
+    text && `<meta property="og:description" content="${escape(text)}">`,
+    image && `<meta property="og:image" content="${escape(image)}">`,
+    image && '<meta name="twitter:card" content="summary_large_image">',
+  ].filter(Boolean).join('\n');
+  // a function, so "$" in a price or a description is not read as a pattern
+  return html.replace(/<title>[\s\S]*?<\/title>/, () => tags);
+}
+const htmlPage = (html) => new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
+const rpc = (env, fn, slug) => fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+  method: 'POST',
+  headers: { apikey: env.SUPABASE_ANON_KEY, authorization: 'Bearer ' + env.SUPABASE_ANON_KEY, 'content-type': 'application/json' },
+  body: JSON.stringify({ p_slug: slug }),
+});
+// null when there is nothing to describe: the page then serves as it is
+const described = (env, fn, slug) => rpc(env, fn, slug).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+
 // Public web pages: /s/<link> is the viewer, /api/s/<link> names the design, /api/s/<link>/data is what it shows.
 const PAGE = /^\/(s|api\/s)\/([a-z0-9-]{1,120})(\/data)?\/?$/;
 async function publicPage(url, env) {
@@ -14,7 +40,11 @@ async function publicPage(url, env) {
   if (!m) return null;
   if (m[1] === 's') {
     if (m[3]) return null;
-    return env.ASSETS.fetch(new URL('/page', url));
+    const shell = await env.ASSETS.fetch(new URL('/page', url));
+    const found = await described(env, 'public_site', m[2]);
+    if (!found) return shell;
+    const d = found.data ?? {};
+    return htmlPage(withMeta(await shell.text(), { title: found.title, description: d.property?.blurb || d.agent?.about || d.agent?.line, data: d }));
   }
   const r = await fetch(env.SUPABASE_URL + '/rest/v1/rpc/public_site', {
     method: 'POST',
@@ -56,7 +86,9 @@ export default {
       // the template's own files are relative, so give it a base and tell it where this tour's data is
       const page = await env.ASSETS.fetch(new URL('/template/', url));
       const html = (await page.text()).replace('<head>', `<head>\n<base href="/template/">\n<script>window.TOUR_DATA='/api/t/${m[2]}'</script>\n<script src="/lib/contact.js" data-slug="${m[2]}" defer></script>`);
-      return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' } });
+      const listing = await described(env, 'public_tour', m[2]);
+      const home = listing?.property;
+      return htmlPage(home ? withMeta(html, { title: [home.address, home.city, home.state].filter(Boolean).join(', ') + ' · 3D tour', description: home.blurb, data: listing }) : html);
     }
     return env.ASSETS.fetch(request);
   },
