@@ -20,7 +20,7 @@ const metered = (w, feature, item, work) => new Promise((resolve, reject) => {
 
 const tour = async (w, id) => (await w.GLApp.tours()).items.find((t) => t.id === id);
 const post = (w, key) => w.GLPost.plan().find((p) => p.key === key);
-const OPEN = { home: 'home', tours: 'Tour', sites: 'Site', leads: 'Leads', charts: 'Charts', performance: 'Performance', ads: 'Ads', posts: 'Post', mail: 'Mail' };
+const OPEN = { home: 'home', tours: 'Tour', sites: 'Site', leads: 'Leads', clients: 'Clients', charts: 'Charts', performance: 'Performance', ads: 'Ads', posts: 'Post', mail: 'Mail' };
 const NOT_YET = 'This app does not collect visits or leads yet (only the demo does), so there is nothing to show.';
 
 const RUN = {

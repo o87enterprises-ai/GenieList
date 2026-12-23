@@ -463,7 +463,7 @@ h3 {
 
 .tile-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -497,6 +497,13 @@ h3 {
   font-weight: 600;
   color: #ece7ff;
 }
+
+/* Client pages */
+.client-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.client-card { margin: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #050308; }
+.client-card img { display: block; width: 100%; height: auto; }
+.client-card figcaption { padding: 4px 20px 18px; }
+.client-card h3 { font: italic 400 30px var(--serif); margin: 12px 0 0; }
 
 /* Proof strip */
 .proof-strip {

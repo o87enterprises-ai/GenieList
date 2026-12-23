@@ -252,3 +252,6 @@ input[type=file]{font-size:13px}
 .bubble-msg{align-self:flex-start;max-width:85%;padding:9px 13px;border-radius:16px;background:var(--panel);border:1px solid var(--line);overflow-wrap:anywhere;white-space:pre-wrap}
 .bubble-msg.me{align-self:flex-end;background:#8f6df0;border-color:transparent;color:#fff}
 .bubble-msg small{display:block;opacity:.65;font-size:.75rem;margin-top:2px}
+
+.does{margin:0 0 16px;padding-left:20px;line-height:1.8}
+.does li::marker{color:#8f6df0}
