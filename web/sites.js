@@ -203,8 +203,10 @@ window.GLSite = (function () {
       if (home) { v.frontRef = photo; title = v.address; ['name', 'brokerage', 'phone'].forEach(function (k) { agent[k] = v[k]; }); }
       else { v.portraitRef = photo; Object.assign(agent, v); title = v.name + ' · ' + LOOKS[key][0]; }
       localStorage.setItem('gl_demo_agent', JSON.stringify(agent));
-      var id = editing ? editing.id : crypto.randomUUID();
-      site = { id: id, look: key, title: title, online: !!(editing && editing.online), url: editing ? editing.url : undefined, slug: editing ? editing.slug : slugify(home ? v.address : v.name) + '-' + id.slice(0, 6), home: home ? v : null,
+      // one that never got online is a failed earlier try: take it over instead of leaving a copy each time
+      var old = editing || (!GL.demo && sites().filter(function (x) { return x.look === key && x.title === title && !x.online; })[0]);
+      var id = old ? old.id : crypto.randomUUID();
+      site = { id: id, look: key, title: title, online: !!(editing && editing.online), url: editing ? editing.url : undefined, slug: old ? old.slug : slugify(home ? v.address : v.name) + '-' + id.slice(0, 6), home: home ? v : null,
         palette: editing ? editing.palette : GLPalettes.chosen(key) };
       keep([site].concat(sites().filter(function (x) { return x.id !== id; })));
       return online(site);
