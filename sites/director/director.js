@@ -4,7 +4,7 @@
   var $ = function (s) { return document.querySelector(s); };
   var el = function (tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var base = new URL(window.SITE_DATA || new URLSearchParams(location.search).get('data') || 'profile.json', location.href);
+  var base = new URL(window.siteData(window.SITE_DATA || new URLSearchParams(location.search).get('data'), 'profile.json'), location.href);
   // listing paths are written relative to the tour page, so resolve them the way the tour does
   var assets = new URL(window.SITE_ASSETS || '../../template/', location.href);
   var get = function (u) { return fetch(u).then(function (r) { return r.json(); }); };
@@ -58,7 +58,7 @@
       list.forEach(function (x) {
         var L = x.L, p = L.property, unit = L.units[Object.keys(L.units)[0]];
         var a = el('a', 'card rise'); a.target = '_top';
-        a.href = new URL(x.entry.page, base).href + '?data=' + encodeURIComponent(x.data.href);
+        a.href = window.webLink(x.entry.page, base) + '?data=' + encodeURIComponent(x.data.href);
         var frame = el('div', 'frame'), img = el('img'); img.src = new URL(L.building.image, assets).href; img.alt = p.address; img.loading = 'lazy';
         frame.appendChild(img); frame.appendChild(el('b', '', 'View home'));
         var meta = el('div', 'meta'), left = el('div'), right = el('div', 'price', '$' + Number(p.price).toLocaleString('en-US'));

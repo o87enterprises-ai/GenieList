@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "test:db": "node --test \"db/test/*.test.mjs\"",
+    "test:billing": "node --test worker/billing.test.mjs",
+    "test:agent": "node --test \"tests/agent/*.test.mjs\"",
     "deploy:demo": "wrangler deploy -c wrangler.demo.jsonc",
     "feedback": "node scripts/feedback.mjs",
     "build:epk": "node scripts/build-epk.mjs",

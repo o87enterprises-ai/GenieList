@@ -35,7 +35,7 @@ window.GLPost = (function () {
       line.charAt(0).toUpperCase() + line.slice(1) + ' I’m ' + me.name + ' with ' + me.brokerage + (towns.length ? ', serving ' + towns.slice(0, 3).join(', ') : '') + '.',
       'Thinking about selling in ' + (towns[1] || town) + '? Let’s talk it through, no pressure. ' + me.phone,
       me.about || 'First home or next one, I’ll walk you through each step. ' + me.phone,
-    ][n % 4] + '\n\n' + towns.slice(0, 2).map(tag).join(' ') + (towns.length ? ' ' : '') + '#Realtor';
+    ][n % 4] + '\n\n' + towns.slice(0, 2).map(tag).join(' ') + (towns.length ? ' ' : '') + '#RealEstate';
   }
 
   var chosen = function () {
@@ -105,9 +105,27 @@ window.GLPost = (function () {
   function copy(box) {
     navigator.clipboard.writeText(box.value).then(function () { app.say('Copied. Paste it into your post.'); }, function () { box.focus(); box.select(); app.say('Press and hold the words to copy them.'); });
   }
-  function download(p) {
-    studio.data(p.subject).then(function (d) { return studio.png(GLArt.draw(p.look, format(p.format), d)); })
-      .then(function (b) { studio.save(b, name(p)); }).catch(function (e) { app.say(e.message, true); });
+  function download(p) { GLUse('post', p.key, app.say, function () { save(p); }); }
+  function picture(p) {
+    return studio.data(p.subject).then(function (d) { return studio.png(GLArt.draw(p.look, format(p.format), d)); })
+      .then(function (b) { return { blob: b, name: name(p) }; });
+  }
+  function save(p) {
+    picture(p).then(function (made) { studio.save(made.blob, made.name); }).catch(function (e) { app.say(e.message, true); });
+  }
+  var current = function () { var s = studio.subjects(); return s.length ? schedule(s) : []; };
+  // the words as the person last edited them on screen
+  var wordsOf = function (p) { var x = pictures.filter(function (i) { return i.p.key === p.key; })[0]; return x ? x.box.value : p.words; };
+  function setNetworks(ids) { localStorage.setItem(MINE, JSON.stringify(ids)); if (!$('vPost').hidden) open(true); }
+  // false when that network has no post waiting for a rating
+  function rate(key, network, score) {
+    var rows = studio.read(RESULTS, []), r = rows.filter(function (x) { return x.key === key && x.net === network; })[0];
+    if (!r) return false;
+    var rest = rows.filter(function (x) { return x !== r; });
+    if (score != null) rest.push({ key: r.key, day: r.day, net: r.net, hour: r.hour, score: score });
+    localStorage.setItem(RESULTS, JSON.stringify(rest.slice(-120)));
+    if (!$('vPost').hidden) open(true);
+    return true;
   }
   function button(text, cls, press) { var b = el('button', text, cls); b.type = 'button'; b.onclick = press; return b; }
 
@@ -125,7 +143,7 @@ window.GLPost = (function () {
     box.appendChild(el('h2', live ? 'Post on ' + list(n.names) + ' now' : day + ' at ' + clock(n.when.getHours())));
     box.appendChild(el('p', live ? 'This window runs until ' + clock((n.when.getHours() + 1) % 24) + '.' : list(n.names) + ', in ' + wait(n.when - now) + '.'));
     var row = el('div', '', 'row2');
-    row.appendChild(button('Copy the next post', 'btn', function () { copy(item.box); }));
+    row.appendChild(button('Copy the next post', 'btn', function () { GLUse('post', item.p.key, app.say, function () { copy(item.box); }); }));
     row.appendChild(button('Download its picture', 'link', function () { download(item.p); }));
     box.appendChild(row);
   }
@@ -161,11 +179,8 @@ window.GLPost = (function () {
       row.appendChild(el('span', net(r.net).name + ', ' + r.day + ' at ' + clock(r.hour)));
       [['Quiet', -1], ['Okay', 0], ['Great', 1], ['Not posted there', null]].forEach(function (choice) {
         row.appendChild(button(choice[0], choice[1] == null ? 'link' : 'chip', function () {
-          var rows = studio.read(RESULTS, []).filter(function (x) { return !(x.key === r.key && x.net === r.net); });
-          if (choice[1] != null) rows.push({ key: r.key, day: r.day, net: r.net, hour: r.hour, score: choice[1] });
-          localStorage.setItem(RESULTS, JSON.stringify(rows.slice(-120)));
           app.say(choice[1] == null ? '' : 'Thanks. Your times are updated.');
-          open(true);
+          rate(r.key, r.net, choice[1]);
         }));
       });
       box.appendChild(row);
@@ -188,14 +203,14 @@ window.GLPost = (function () {
     var stamp = function (d) { return d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); };
     var text = function (s) { return String(s).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1'); };
     var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GenieList//Post plan//EN'];
-    plan.forEach(function (p) {
+    current().forEach(function (p) {
       var hours = {};
       p.times.forEach(function (t) { (hours[t.hour] = hours[t.hour] || []).push(t.net.name); });
       Object.keys(hours).forEach(function (h) {
         var start = at(p.when, Number(h));
         if (start < new Date()) return;
         lines.push('BEGIN:VEVENT', 'UID:' + p.key + '-' + h + '@genielist', 'DTSTAMP:' + stamp(new Date()), 'DTSTART:' + stamp(start), 'DURATION:PT15M',
-          'SUMMARY:' + text('Post on ' + list(hours[h]) + ': ' + p.subject.label), 'DESCRIPTION:' + text(p.words),
+          'SUMMARY:' + text('Post on ' + list(hours[h]) + ': ' + p.subject.label), 'DESCRIPTION:' + text(wordsOf(p)),
           'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Time to post', 'TRIGGER:-PT0M', 'END:VALARM', 'END:VEVENT');
       });
     });
@@ -238,7 +253,7 @@ window.GLPost = (function () {
         ratings(); banner();
       };
       mark.appendChild(check); mark.appendChild(document.createTextNode(' Posted'));
-      [button('Copy words', 'btn', function () { copy(box); }), button('Download picture', 'link', function () { download(p); }), mark].forEach(function (n) { row.appendChild(n); });
+      [button('Copy words', 'btn', function () { GLUse('post', p.key, app.say, function () { copy(box); }); }), button('Download picture', 'link', function () { download(p); }), mark].forEach(function (n) { row.appendChild(n); });
       body.appendChild(row); li.appendChild(body); ul.appendChild(li);
       return { p: p, img: img, box: box };
     });
@@ -259,5 +274,6 @@ window.GLPost = (function () {
     $('postCal').onclick = calendar;
   }
 
-  return { open: function () { open(); } };
+  return { open: function () { open(); }, plan: current, next: next, words: wordsOf, picture: picture, calendar: calendar,
+    setNetworks: setNetworks, posted: posted, rate: rate };
 })();

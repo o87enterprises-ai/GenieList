@@ -5,5 +5,6 @@ window.GLTheme = (function () {
   function apply() { var t = get(); document.documentElement.dataset.theme = t === 'system' ? (dark.matches ? 'dark' : 'light') : t; }
   apply();
   dark.addEventListener('change', apply);
-  return { get: get, next: function () { var t = { dark: 'light', light: 'system', system: 'dark' }[get()]; localStorage.setItem('genielist.theme', t); apply(); return t; } };
+  var set = function (t) { localStorage.setItem('genielist.theme', t); apply(); return t; };
+  return { get: get, set: set, next: function () { return set({ dark: 'light', light: 'system', system: 'dark' }[get()]); } };
 })();

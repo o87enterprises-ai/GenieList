@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GenieList</title>
+<style>html,body{margin:0;height:100%;background:#050308;color:#fff;font:16px system-ui,sans-serif}iframe{border:0;width:100%;height:100%;display:block}p{padding:40px;text-align:center}a{color:#c9b6ff}</style>
+</head>
+<body>
+<script>
+  (function () {
+    var slug = location.pathname.split('/').filter(Boolean).pop();
+    var rpc = function (fn, args) {
+      return fetch('/api/config').then(function (r) { return r.json(); }).then(function (c) {
+        return fetch(c.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: c.anonKey, authorization: 'Bearer ' + c.anonKey, 'content-type': 'application/json' }, body: JSON.stringify(args) });
+      }).then(function (r) { if (!r.ok) throw new Error('failed'); return r.status === 204 ? null : r.json(); });
+    };
+    // the design's contact form hands the message here
+    window.GLTakeLead = function (lead) {
+      rpc('public_lead', { p_slug: slug, p_name: lead.name, p_reach: lead.reach, p_message: lead.message }).then(function (ok) { if (!ok) throw new Error('refused'); })
+        .catch(function () { alert('That did not send. Please call instead.'); });
+    };
+    fetch('/api/s/' + slug).then(function (r) { if (!r.ok) throw new Error(r.status === 404 ? 'This page is not online.' : 'This page could not load. Try again shortly.'); return r.json(); })
+      .then(function (site) {
+        // the agent hosts this one themselves now
+        if (site.url && site.url.indexOf('https://') === 0) return location.replace(site.url);
+        document.title = site.title;
+        var f = document.createElement('iframe');
+        f.title = site.title;
+        f.src = '/sites/' + site.look + '/?data=' + encodeURIComponent(location.origin + '/api/s/' + slug + '/data') + '&palette=' + encodeURIComponent(site.palette || '');
+        document.body.appendChild(f);
+        rpc('public_site_visit', { p_slug: slug }).catch(function () { /* the page still shows */ });
+      })
+      .catch(function (e) { var p = document.createElement('p'); p.textContent = e.message; document.body.appendChild(p); });
+  })();
+</script>
+</body>
+</html>

@@ -90,6 +90,7 @@
 
   function view(name) {
     ['vAuth', 'vHome', 'vTours', 'vNew', 'vSite', 'vLook', 'vSiteForm', 'vLeads', 'vCharts', 'vPerf', 'vAds', 'vPost', 'vMail', 'vSettings'].forEach(function (v) { $(v).hidden = v !== name; });
+    if (name === 'vSettings' && window.GLBilling) GLBilling($('plans'));
     var u = GL.user(); $('who').textContent = (u && u.email) || '';
     $('meBtn').hidden = !u; $('meBtn').textContent = u ? u.email.slice(0, 2).toUpperCase() : '';
     $('menu').hidden = !u || !pro();
@@ -101,25 +102,33 @@
   }
 
   var home = function () { if (GL.user()) view('vHome'); else view('vAuth'); };
-  function home_tours() {
-    view('vTours');
-    var list = $('tours'); list.textContent = 'Loading…';
-    // Published tours come from the account; unpublished work comes from this device, and shows even if the server is unreachable.
+  // Published tours come from the account; unpublished work comes from this device, and shows even if the server is unreachable.
+  function myTours() {
     var offline = null;
     return Promise.all([
-      GL.rest('tours?select=id,title,status,slug&order=updated_at.desc').catch(function (e) { offline = e; return []; }),
+      GL.rest('tours?select=id,title,status,slug,updated_at&order=updated_at.desc').catch(function (e) { offline = e; return []; }),
       GLLocal.all(GL.user().id),
     ]).then(function (v) {
       var rows = v[0], local = v[1].sort(function (a, b) { return b.updatedAt - a.updatedAt; });
       var mine = {}; local.forEach(function (r) { if (r.remoteId) mine[r.remoteId] = r; });
       var items = local.filter(function (r) { return !rows.some(function (t) { return t.id === r.remoteId; }); })
-        .map(function (r) { return { id: r.id, title: r.title, note: 'Draft · on this device', draft: { local: r.id } }; })
+        .map(function (r) { return { id: r.id, title: r.title, note: 'Draft · on this device', at: r.updatedAt, draft: { local: r.id } }; })
         .concat(rows.map(function (t) {
           var note = t.status === 'published' ? 'Live' : t.status === 'archived' ? 'Taken down' : 'Draft';
           if (mine[t.id] && mine[t.id].dirty) note += ' · changes on this device';
-          return { id: mine[t.id] ? mine[t.id].id : t.id, title: t.title, note: note, slug: t.status === 'published' && t.slug,
+          return { id: mine[t.id] ? mine[t.id].id : t.id, title: t.title, note: note, at: mine[t.id] ? mine[t.id].updatedAt : t.updated_at, slug: t.status === 'published' && t.slug,
+            live: t.status === 'published' && t.id,
             draft: t.status === 'draft' && { local: mine[t.id] && mine[t.id].id, remote: t.id } };   // published tours cannot be deleted here
         }));
+      return { items: items, offline: offline };
+    });
+  }
+
+  function home_tours() {
+    view('vTours');
+    var list = $('tours'); list.textContent = 'Loading…';
+    return myTours().then(function (v) {
+      var items = v.items, offline = v.offline;
       list.textContent = '';
       if (offline) fail(offline);
       else if (!items.length) list.appendChild(el('li', 'No tours yet. Press "New tour" to make your first one.'));
@@ -148,10 +157,12 @@
   function deleteDraft(t) {
     if (!confirm('Delete the draft "' + (t.title || 'Untitled') + '" and its photos? This cannot be undone.')) return;
     say('');
-    // the account's copy goes first: if that fails, the one on this device stays
+    removeDraft(t).then(home_tours).then(function () { say('Draft deleted.'); }).catch(fail);
+  }
+  // the account's copy goes first: if that fails, the one on this device stays
+  function removeDraft(t) {
     var gone = t.draft.remote ? GL.rest('tours?id=eq.' + encodeURIComponent(t.draft.remote), { method: 'DELETE' }) : Promise.resolve();
-    gone.then(function () { if (t.draft.local) return GLLocal.remove(t.draft.local); })
-      .then(home_tours).then(function () { say('Draft deleted.'); }).catch(fail);
+    return gone.then(function () { if (t.draft.local) return GLLocal.remove(t.draft.local); });
   }
 
   function restoreBackup(file) {
@@ -192,9 +203,19 @@
 
   // Only the floor plan and photos are asked for. The database wants a unique "address" per tour, so one is made up
   // and marked `auto`, which keeps it off the tour page.
-  function starter(urls, model) {
+  function starter(urls, model, extra) {
     var rooms = [['living', 'Living room', 35, 35], ['kitchen', 'Kitchen', 65, 35], ['bedroom', 'Primary bedroom', 35, 65], ['bath', 'Bathroom', 65, 65]]
       .map(function (r) { return { id: r[0], name: r[1], size: '', plan: { x: r[2], y: r[3] }, photos: [] }; });
+    // what the assistant read off the floor plan and photos replaces the starter rooms
+    var loose = urls.photos.map(function (s) { return { src: s }; });
+    if (extra && extra.rooms.length) {
+      rooms = extra.rooms.map(function (r, i) { return { id: 'room-' + (i + 1), name: r.name, size: '', plan: { x: r.x, y: r.y }, photos: [] }; });
+      loose = loose.filter(function (p, i) {
+        var room = rooms.filter(function (r) { return r.name === extra.labels[i]; })[0];
+        if (room) room.photos.push(p);
+        return !room;
+      });
+    }
     var plan = { image: urls.plan };
     if (model) plan.model = model;
     var listing = {
@@ -208,12 +229,23 @@
       { id: 'rooms-start', type: 'rooms-start', step: 'plan', text: 'Rename these starter rooms, add any that are missing, and drag each dot into place.' },
       { id: 'photos-start', type: 'photos-start', step: 'photos', text: 'Move each photo from "Not used" into its room.' },
     ];
-    return { listing: listing, unassigned: urls.photos.map(function (s) { return { src: s }; }), items: items, resolved: [] };
+    if (extra && extra.facts.address) listing.property = Object.assign({}, extra.facts);
+    if (extra && extra.rooms.length) {
+      items[0].text = 'Check the rooms read from your floor plan, and drag any dot that is off.';
+      items[1].text = 'Check each photo is in the right room.';
+    }
+    return { listing: listing, unassigned: loose, items: items, resolved: [] };
   }
 
   function createTour(f) {
     var go = $('newGo'); go.disabled = true;
-    var urls = { photos: [] }, model = null, files = [].slice.call(f.photos.files), done = 0, total = files.length + 1;
+    makeTour(f.plan.files[0], [].slice.call(f.photos.files))
+      .then(function (rec) { location.href = '/editor/?tour=' + rec.id; })
+      .catch(function (e) { go.disabled = false; fail(e); });
+  }
+  // a draft from a floor plan and photos, for the New tour screens and the assistant
+  function makeTour(planFile, files, extra) {
+    var urls = { photos: [] }, model = null, done = 0, total = files.length + 1;
     // saved on this device; nothing is uploaded until Publish
     var send = function (canvas, name) {
       return jpeg(canvas).then(function (b) { return GLLocal.putPhoto(b, name); })
@@ -221,7 +253,7 @@
     };
     GLLocal.persist();
     say('Reading the floor plan…');
-    toCanvas(f.plan.files[0], 1400).then(function (c) { model = modelFrom(c); return send(c, 'plan.jpg'); })
+    return toCanvas(planFile, 1400).then(function (c) { model = modelFrom(c); return send(c, 'plan.jpg'); })
       .then(function (u) {
         urls.plan = u;
         return files.reduce(function (p, file, i) {   // one at a time: gentle on a phone's memory
@@ -231,11 +263,9 @@
       })
       .then(function () {
         var title = 'Tour · ' + new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-        return GLLocal.put({ id: crypto.randomUUID(), owner: GL.user().id, title: title, draft: starter(urls, model),
+        return GLLocal.put({ id: crypto.randomUUID(), owner: GL.user().id, title: (extra && extra.facts.address) || title, draft: starter(urls, model, extra),
           remoteId: null, published: false, dirty: true, uploaded: {} });
-      })
-      .then(function (rec) { location.href = '/editor/?tour=' + rec.id; })
-      .catch(function (e) { go.disabled = false; fail(e); });
+      });
   }
 
   /* ---------------- new tour, one question per screen ---------------- */
@@ -250,7 +280,7 @@
   }
 
   // what the Site tile (sites.js) shares with this file
-  window.GLApp = { el: el, say: say, view: view, home: home, toCanvas: toCanvas, jpeg: jpeg };
+  window.GLApp = { el: el, say: say, view: view, home: home, toCanvas: toCanvas, jpeg: jpeg, open: open_, tours: myTours, removeDraft: removeDraft, makeTour: makeTour };
 
   /* ---------------- wiring ---------------- */
   $('authSwap').onclick = function () {
@@ -295,5 +325,21 @@
     createTour(e.target);
   };
 
-  GL.fromLink().catch(function (e) { say(e.message, true); }).then(home);
+  GL.fromLink().catch(function (e) { say(e.message, true); }).then(home).then(function () {
+    if (location.search === '?billing=success') say('Thank you. Your plan will be active in a moment.');
+    // back from Cloudflare: show the Site screen once every script has loaded
+    var cf = /^\?cf=(connected|failed|many)$/.exec(location.search);
+    if (!cf || !GL.user()) return;
+    history.replaceState(null, '', location.pathname);
+    var show = function () {
+      window.GLSite.open();
+      var told = {
+        connected: 'Cloudflare is connected to ' + GL.user().email + '. Publish a page, or move one you already have.',
+        failed: 'Cloudflare was not connected. Try again.',
+        many: 'That Cloudflare sign-in has more than one account. Press Connect again and allow only your own.',
+      };
+      say(told[cf[1]], cf[1] !== 'connected');
+    };
+    if (document.readyState === 'complete') show(); else window.addEventListener('load', show);
+  });
 })();

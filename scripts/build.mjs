@@ -13,16 +13,22 @@ for (const f of ['index.html', 'template.js', 'template.css', 'unit3d.js', 'furn
   cpSync(`template/${f}`, `${out}/template/${f}`, { recursive: true });
 }
 
+// the page designs (also used to cut people out of photos); profile.json is a real person's sample and is never published
+cpSync('sites', `${out}/sites`, { recursive: true, filter: (s) => !s.endsWith('profile.json') });
+
 if (demo) {
   mkdirSync(`${out}/demo/site`, { recursive: true });
-  // the approved site designs; profile.json is a real person's sample and is never published
-  cpSync('sites', `${out}/sites`, { recursive: true, filter: (s) => !s.endsWith('profile.json') });
   cpSync('demo/looks', `${out}/demo/looks`, { recursive: true });   // pictures on "Pick a look"
   cpSync('demo/site.html', `${out}/demo/site/index.html`);
   cpSync('demo/api.js', `${out}/lib/api.js`);          // no sign-in, no database
   cpSync('demo/demo.js', `${out}/demo/demo.js`);
   cpSync('demo/guide.js', `${out}/demo/guide.js`);    // the walkthrough
   cpSync('demo/view.html', `${out}/demo/index.html`);
+  // the assistant needs an account, so the no-sign-in demo does not have it
+  rmSync(`${out}/agent`, { recursive: true });
+  for (const f of ['index.html', 'editor/index.html', 'walkthrough.html', 'admin.html']) {
+    writeFileSync(`${out}/${f}`, readFileSync(`${out}/${f}`, 'utf8').replace(/\s*<script type="module" src="\/agent\/widget\.js"><\/script>/, ''));
+  }
   for (const f of ['index.html', 'editor/index.html', 'demo/index.html', 'demo/site/index.html']) {
     // the walkthrough runs in the app and carries on into the tour editor
     const guide = f === 'index.html' || f === 'editor/index.html' ? '<script src="/demo/guide.js"></script>\n' : '';

@@ -59,5 +59,5 @@ window.GLStudio = (function () {
   var slug = function (s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'genielist'; };
   var png = function (c) { return new Promise(function (res) { c.toBlob(res, 'image/png'); }); };
 
-  return { read: read, subjects: subjects, data: data, save: save, slug: slug, png: png };
+  return { read: read, tools: tools, subjects: subjects, data: data, save: save, slug: slug, png: png };
 })();

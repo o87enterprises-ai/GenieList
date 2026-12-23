@@ -51,11 +51,22 @@
   }
 
   var saveTimer = null;
+  function keepLocal() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ listing: S.listing, unassigned: S.unassigned, resolved: Array.from(S.resolved), items: S.items })); } catch (e) { /* private mode: edits just won't survive a reload */ }
+  }
+  // the chat leaves the page for some actions: what is still waiting on the timer is written first
+  window.GLLeaving = function () {
+    if (!S) return Promise.resolve();
+    if (TOUR) return saveDraft();
+    clearTimeout(saveTimer); keepLocal();
+    return Promise.resolve();
+  };
   function save() {
     clearTimeout(saveTimer);
+    if (TOUR) rec.dirty = true;
     saveTimer = setTimeout(function () {
-      if (TOUR) { rec.dirty = true; saveDraft().catch(function (e) { toast('Not saved: ' + e.message); }); return; }
-      try { localStorage.setItem(STORE_KEY, JSON.stringify({ listing: S.listing, unassigned: S.unassigned, resolved: Array.from(S.resolved), items: S.items })); } catch (e) { /* private mode: edits just won't survive a reload */ }
+      if (TOUR) { saveDraft().catch(function (e) { toast('Not saved: ' + e.message); }); return; }
+      keepLocal();
     }, 250);
     refreshChrome();
   }
@@ -522,7 +533,7 @@
     return GL.rest('tours?select=id', { method: 'POST', headers: { prefer: 'return=representation' }, body: body })
       .then(function (rows) { rec.remoteId = rows[0].id; return GLLocal.put(rec); });
   }
-  var REFUSED = { payment_required: 'You have used your free tour. Paid plans are not open yet.', free_use_listing_taken: 'This address already has a free tour on another account.' };
+  var REFUSED = { payment_required: 'You have used your free tour this month.', limit_reached: 'You have used the tours in your plan for now.', free_use_listing_taken: 'This address already has a free tour on another account.' };
   var publishing = false;
   function publish() {
     if (publishing) return;
@@ -530,16 +541,20 @@
     if (S.step !== 'review') go('review');
     $('#published').textContent = 'Publishing…';
     var say = function (text, bad) { var o = $('#published'); if (o) { o.textContent = ''; o.appendChild(h('div', { class: 'chk ' + (bad ? 'bad' : 'ok') }, h('span', { text: text }))); } };
+    var refuse = function (reason) {
+      say(REFUSED[reason] || 'This tour cannot be published yet.', true);
+      if ((reason === 'payment_required' || reason === 'limit_reached') && window.GLBilling) { var box = h('div'); $('#published').appendChild(box); GLBilling(box); }
+    };
     validateInTemplate().then(function (r) {
       if (r.errors.length || r.missing.length) return say('Fix the problems listed above first.', true);
       var listing = toStored(exportListing());
       return saveDraft().then(mayPublish).then(function (ok) {
-        if (!ok) return say(REFUSED.payment_required, true);
+        if (!ok) return refuse('payment_required');
         return uploadUsed(listing, say)
           .then(sendTour)
           .then(function () { return GL.rpc('consume_publish', { p_tour_id: rec.remoteId }); })
           .then(function (res) {
-            if (!res.allowed) return say(REFUSED[res.reason] || 'This tour cannot be published yet.', true);
+            if (!res.allowed) return refuse(res.reason);
             return tourRow(rec.remoteId, 'updated_at').then(function (rows) {
               rec.published = true; rec.dirty = false; rec.syncedAt = rows[0] && rows[0].updated_at;
               return GLLocal.put(rec);

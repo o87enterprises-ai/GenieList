@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "agent": {
     "name": "Sample Agent",
-    "title": "REALTOR®",
+    "title": "Real Estate Agent",
     "brokerage": "Sample Realty",
     "phone": "555-0100",
     "url": ""

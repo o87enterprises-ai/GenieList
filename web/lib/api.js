@@ -43,6 +43,8 @@ window.GL = (function () {
   function fromLink() {
     var h = new URLSearchParams(location.hash.slice(1));
     if (!h.get('access_token')) return Promise.resolve();
+    // someone already signed in stays who they are: a link must not swap the account under them
+    if (read()) { history.replaceState(null, '', location.pathname + location.search); return Promise.resolve(); }
     var t = h.get('access_token');
     history.replaceState(null, '', location.pathname + location.search);
     return call('/auth/v1/user', {}, t).then(function (user) {
@@ -52,8 +54,37 @@ window.GL = (function () {
 
   var publicUrl = function (path) { return config().then(function (c) { return c.url + '/storage/v1/object/public/photos/' + path; }); };
 
+  // Leads and visits from the public tour pages. The screens read them without waiting, so refresh() loads them first.
+  var leadRows = [], visitRows = [], loadedFor = null;
+  var owner = function () { var s = read(); return (s && s.user && s.user.id) || null; };
+  var mine = function (rows) { return loadedFor === owner() ? rows : []; };
+  function refresh() {
+    var who = owner(), since = new Date(Date.now() - 15 * 864e5).toISOString();
+    return Promise.all([
+      authed('/rest/v1/tour_leads?select=id,created_at,source,name,reach,message&order=created_at.desc&limit=500'),
+      authed('/rest/v1/tour_visits?select=hour,n,source&hour=gte.' + since + '&order=hour.desc&limit=1000'),
+      authed('/rest/v1/site_visits?select=hour,n,source&hour=gte.' + since + '&order=hour.desc&limit=1000'),
+    ]).then(function (got) {
+      leadRows = got[0].map(function (r) { return { id: r.id, at: Date.parse(r.created_at), from: r.source, name: r.name, reach: r.reach, message: r.message || '' }; });
+      visitRows = [];
+      [['tour', got[1]], ['site', got[2]]].forEach(function (pair) {
+        pair[1].forEach(function (r) { for (var i = 0; i < r.n; i++) visitRows.push({ at: Date.parse(r.hour), kind: pair[0], name: r.source }); });
+      });
+      loadedFor = who;
+    });
+  }
+  function removeLead(id) {
+    return authed('/rest/v1/tour_leads?id=eq.' + encodeURIComponent(id), { method: 'DELETE' })
+      .then(function () { leadRows = leadRows.filter(function (r) { return r.id !== id; }); });
+  }
+
   return {
+    refresh: refresh,
+    leads: function () { return mine(leadRows); },
+    visits: function () { return mine(visitRows); },
+    removeLead: removeLead,
     fromLink: fromLink,
+    token: token,
     user: function () { var s = read(); return s && s.user; },
     signIn: function (email, password) { return call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: password } }).then(keep); },
     signUp: function (email, password) { return call('/auth/v1/signup', { method: 'POST', body: { email: email, password: password } }).then(keep); },
@@ -65,5 +96,6 @@ window.GL = (function () {
         .then(function () { return publicUrl(path); });
     },
     publicUrl: publicUrl,
+    removeUpload: function (path) { return authed('/storage/v1/object/photos/' + path, { method: 'DELETE' }); },
   };
 })();

@@ -143,10 +143,12 @@ window.GLMail = (function () {
     }).catch(function (e) { app.say(e.message, true); });
   }
 
+  // one list is one use, whether it leaves as postcards or as a spreadsheet
+  var listKey = function () { return addresses.length + ':' + addresses.slice(0, 3).map(function (r) { return r.street + r.zip; }).join('|'); };
   function make() {
     var go = $('mailPdf'), note = $('mailNote').value, rows = addresses.slice();
     go.disabled = true; app.say('Making ' + rows.length + ' postcards…');
-    studio.data(chosen()).then(function (d) {
+    return studio.data(chosen()).then(function (d) {
       return GLPdf.jpeg(GLArt.card(look(), d)).then(function (front) {
         var pages = [];
         return rows.reduce(function (p, who, i) {
@@ -159,7 +161,35 @@ window.GLMail = (function () {
           app.say('Done. Print two-sided on 6 × 4 card, or send the file to a print shop.');
         });
       });
-    }).catch(function (e) { app.say(e.message, true); }).finally(function () { go.disabled = false; });
+    }).catch(function (e) { app.say(e.message, true); return e.message; }).finally(function () { go.disabled = false; });
+  }
+
+  // the two downloads, through the plan check. Resolves with nothing once saved, or with why it was not.
+  function download(kind) {
+    return new Promise(function (res) {
+      // checked before the plan is asked, so nothing is counted for cards that cannot be drawn
+      if (kind === 'pdf' && !studio.subjects().length) {
+        var none = 'Make a page first: postcards use its details and photos.';
+        app.say(none, true); return res(none);
+      }
+      GLUse('mail', listKey(), function (message, bad) { app.say(message, bad); res(message); },
+        function () { res(kind === 'pdf' ? make() : csv()); });
+    });
+  }
+  // what the postcard says and looks like; false if that design or home is not one of theirs
+  function set(a) {
+    if (a.subject) {
+      var i = subjects.map(function (s) { return s.id; }).indexOf(a.subject);
+      if (i < 0) return false;
+      $('mailAbout').value = i; looks();
+    }
+    if (a.look) {
+      if (chosen().looks.indexOf(a.look) < 0) return false;
+      $('mailLook').value = a.look;
+    }
+    if (a.note != null) $('mailNote').value = a.note;
+    preview();
+    return true;
   }
 
   function csv() {
@@ -177,8 +207,8 @@ window.GLMail = (function () {
     $('mailAbout').onchange = looks;
     $('mailLook').onchange = preview;
     $('mailNote').onchange = preview;
-    $('mailPdf').onclick = make;
-    $('mailCsv').onclick = csv;
+    $('mailPdf').onclick = function () { download('pdf'); };
+    $('mailCsv').onclick = function () { download('csv'); };
   }
 
   function open() {
@@ -194,5 +224,5 @@ window.GLMail = (function () {
     showMap(); looks(); list();
   }
 
-  return { open: open };
+  return { open: open, set: set, download: download, count: function () { return addresses.length; } };
 })();
