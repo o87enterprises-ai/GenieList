@@ -48,11 +48,9 @@ for (const dir of [
 cpSync(src("epk"), out, { recursive: true });
 
 /* ------------------------------------------------------------------ */
-/* 2. Copy the real template (tour) and demo/sites listing pages        */
+/* 2. Copy the real template (tour). Never sites/ or demo/: real person's profile        */
 /* ------------------------------------------------------------------ */
 cpSync(src("template"), dst("template"), { recursive: true });
-cpSync(src("demo"), dst("demo"), { recursive: true });
-cpSync(src("sites"), dst("sites"), { recursive: true });
 
 /* ------------------------------------------------------------------ */
 /* 3. Optimize sample photos into samples/king-city/photos and assets   */
@@ -150,97 +148,6 @@ listing.disclaimer =
 writeFileSync(
   dst("template", "listing.json"),
   JSON.stringify(listing, null, 2)
-);
-
-/* ------------------------------------------------------------------ */
-/* 5. Final listing examples (real rendered HTML pages)                 */
-/* ------------------------------------------------------------------ */
-function pickSrc(candidates) {
-  for (const rel of candidates) {
-    const clean = rel.split("#")[0];
-    if (existsSync(src(...clean.split("/")))) return rel;
-  }
-  return "";
-}
-
-const desktopSrc =
-  process.env.EPK_DESKTOP_SRC ||
-  pickSrc([
-    "sites/editorial/index.html",
-    "demo/site.html",
-    "sites/director/index.html",
-    "sites/showcase/index.html",
-  ]);
-
-const roomSrc =
-  process.env.EPK_ROOM_SRC ||
-  (existsSync(src("demo", "view.html"))
-    ? "demo/view.html"
-    : desktopSrc
-      ? `${desktopSrc}#living`
-      : "");
-
-const examples = [];
-
-if (desktopSrc) {
-  examples.push({
-    id: "desktop",
-    src: desktopSrc,
-    width: 1440,
-    height: 900,
-    kicker: "CROWN · Desktop Listing",
-    title: "Editorial Hero",
-    caption:
-      "11490 SW Crown Dr #2 · King City, OR 97224 · $149,900 · 1 bed · 1 bath · 771 sq ft",
-    scrollSelector: "",
-  });
-}
-
-if (roomSrc) {
-  examples.push({
-    id: "room",
-    src: roomSrc,
-    width: 1440,
-    height: 900,
-    kicker: "Living Room · 18'9\" x 12'4\"",
-    title: "Room Spread",
-    caption:
-      "Editorial multi-photo spread with room dimensions and walkthrough flow.",
-    scrollSelector: roomSrc.includes("#") ? `#${roomSrc.split("#")[1]}` : "",
-  });
-}
-
-if (desktopSrc) {
-  examples.push({
-    id: "mobile",
-    src: desktopSrc,
-    width: 390,
-    height: 844,
-    kicker: "CROWN · Mobile Card",
-    title: "Mobile Listing Card",
-    caption:
-      "Shareable vertical layout for social, text, and mobile buyers.",
-    scrollSelector: "",
-  });
-}
-
-writeFileSync(
-  dst("assets", "generated", "examples.json"),
-  JSON.stringify(
-    {
-      property: {
-        brand: "SAMPLE REALTY",
-        headline: "CROWN",
-        address: "11490 SW Crown Dr #2",
-        city: "KING CITY, OR 97224",
-        price: "$149,900",
-        specs: "1 BED · 1 BATH · 771 SQ FT",
-      },
-      examples,
-    },
-    null,
-    2
-  )
 );
 
 /* ------------------------------------------------------------------ */
@@ -405,55 +312,9 @@ writeFileSync(
   `window.GENIELIST_EPK_CONFIG = ${JSON.stringify(config, null, 2)};\n`
 );
 
-/* ------------------------------------------------------------------ */
-/* 8. Social card                                                       */
-/* ------------------------------------------------------------------ */
-const socialSource = dst("assets", "photos", "listing-01.jpg");
-
-if (existsSync(socialSource)) {
-  const overlay = Buffer.from(`
-    <svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#07050d" stop-opacity=".96"/>
-          <stop offset=".58" stop-color="#0d091a" stop-opacity=".72"/>
-          <stop offset="1" stop-color="#07050d" stop-opacity=".36"/>
-        </linearGradient>
-        <radialGradient id="glow" cx="78%" cy="22%" r="42%">
-          <stop offset="0" stop-color="#a78bfa" stop-opacity=".55"/>
-          <stop offset="1" stop-color="#a78bfa" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      <rect width="1200" height="630" fill="url(#g)"/>
-      <rect width="1200" height="630" fill="url(#glow)"/>
-      <circle cx="86" cy="80" r="10" fill="#b79cff"/>
-      <text x="112" y="89" fill="#f4f0ff" font-family="Arial, Helvetica, sans-serif"
-            font-size="26" font-weight="700">GenieList</text>
-      <text x="70" y="232" fill="#ffffff" font-family="Georgia, serif"
-            font-size="64" font-weight="700">The tour buyers</text>
-      <text x="70" y="308" fill="#ffffff" font-family="Georgia, serif"
-            font-size="64" font-style="italic">can't scroll past.</text>
-      <text x="70" y="392" fill="#c4b5fd" font-family="Arial, Helvetica, sans-serif"
-            font-size="26">Turn listing photos + floor plan into a CROWN-level tour.</text>
-      <text x="70" y="486" fill="#e9e2ff" font-family="Arial, Helvetica, sans-serif"
-            font-size="24">First month free · no upfront fee · then 50% off for 3 months</text>
-      <rect x="70" y="520" width="320" height="3" fill="#8b5cf6"/>
-    </svg>
-  `);
-
-  await sharp(socialSource)
-    .resize(1200, 630, { fit: "cover", position: "centre" })
-    .composite([{ input: overlay }])
-    .jpeg({ quality: 86, mozjpeg: true })
-    .toFile(dst("assets", "generated", "social-card.jpg"));
-}
-
 console.log(
   `EPK built → ${out}\n` +
     `  photos optimized: ${photoCount}\n` +
-    `  final examples:   ${examples.length} (${examples
-      .map((e) => `${e.id}:${e.src}`)
-      .join(", ") || "none"})\n` +
     `  tour:             template/?data=listing.json\n` +
     `  signup URL:       ${signupUrl}\n` +
     `  promo code:       ${promoCode}`

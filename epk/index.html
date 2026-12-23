@@ -8,7 +8,12 @@
   <meta property="og:title" content="GenieList — The tour buyers can't scroll past">
   <meta property="og:description" content="Turn your existing listing photos and floor plan into an interactive tour. First month free, no upfront fee, then 50% off for 3 months.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="assets/generated/social-card.jpg">
+  <meta property="og:url" content="https://genielist-epk.o87enterprises.workers.dev/">
+  <meta property="og:image" content="https://genielist-epk.o87enterprises.workers.dev/assets/social-card.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The GenieList home page: Photos in. Tour out.">
+  <link rel="canonical" href="https://genielist-epk.o87enterprises.workers.dev/">
   <meta name="twitter:card" content="summary_large_image">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,6 +42,7 @@
     <nav class="site-nav" aria-label="Primary">
       <a href="#live-tour">Live tour</a>
       <a href="#mini-tours">Rooms</a>
+      <a href="#new-tour">New</a>
       <a href="#final-examples">Final listings</a>
       <a href="#offer">Offer</a>
     </nav>
@@ -48,7 +54,7 @@
           <path d="M8 20h8"></path>
         </svg>
       </span>
-      <span class="header-count" aria-hidden="true">08</span>
+      <button class="btn btn-small btn-glass" type="button" data-share>Share</button>
       <a class="btn btn-small btn-violet" data-signup data-role="selling"
          href="https://genielist-app.o87enterprises.workers.dev/?promo=GENIE50&amp;utm_source=epk">
         Start free
@@ -64,53 +70,53 @@
       <div class="hero-grid-bg" aria-hidden="true"></div>
 
       <div class="container hero-inner">
-        <div class="hero-copy reveal">
-          <p class="eyebrow">Prelaunch · for selling &amp; buying agents</p>
+        <div class="hero-logo" role="img" aria-label="GenieList">
+          <span class="logo-word" aria-hidden="true">GenieList</span>
+          <span class="logo-orb" aria-hidden="true"></span>
+        </div>
 
-          <h1 id="hero-title">
-            Turn the photos and floor plan you already have into a tour buyers
-            <em>can't scroll past.</em>
-          </h1>
+        <div class="hero-copy">
+          <p class="eyebrow">Prelaunch</p>
 
-          <p class="lede">
-            No 360 camera. No photographer re-shoot. No $300/month enterprise
-            software. GenieList ships a CROWN-level listing from the assets you
-            already have.
-          </p>
+          <h1 id="hero-title">Photos in. <em>Tour out.</em></h1>
 
           <div class="hero-actions">
             <a class="btn btn-violet" data-signup data-role="selling"
                href="https://genielist-app.o87enterprises.workers.dev/?role=selling&amp;promo=GENIE50&amp;utm_source=epk">
-              Start free — no card required
+              Start free
             </a>
             <a class="btn btn-glass" href="#live-tour">
               Launch the live tour
             </a>
+            <button class="btn btn-glass" type="button" data-share>Share with a friend</button>
           </div>
 
           <ul class="hero-points" aria-label="Highlights">
-            <li>Photos + floor plan in</li>
-            <li>Shareable tour out</li>
-            <li>Phone-ready, no app</li>
+            <li>No 360 camera</li>
+            <li>No re-shoot</li>
+            <li>No app</li>
           </ul>
         </div>
 
         <!-- App dashboard preview matching Image 1 -->
-        <aside class="app-preview reveal" aria-label="GenieList dashboard preview">
+        <aside class="app-preview" aria-label="Examples of what GenieList makes">
           <div class="app-preview-head">
             <span class="app-dot"></span>
             <span>GenieList</span>
           </div>
-          <p class="app-greeting"><em>Hi! Tap one.</em></p>
+          <figure class="app-screen">
+            <img id="tile-shot" src="assets/tiles/tour.jpg" alt="3D floor plan tour">
+            <figcaption id="tile-label">3D floor plan tour</figcaption>
+          </figure>
           <div class="tile-grid">
-            <div class="tile"><span>01</span><strong>Tour</strong></div>
-            <div class="tile"><span>02</span><strong>Site</strong></div>
-            <div class="tile"><span>03</span><strong>Leads</strong></div>
-            <div class="tile"><span>04</span><strong>Ads</strong></div>
-            <div class="tile"><span>05</span><strong>Post</strong></div>
-            <div class="tile"><span>06</span><strong>Mail</strong></div>
-            <div class="tile"><span>07</span><strong>Charts</strong></div>
-            <div class="tile"><span>08</span><strong>Performance</strong></div>
+            <button type="button" class="tile" data-shot="tour" data-label="3D floor plan tour" aria-pressed="true"><span>01</span><strong>Tour</strong></button>
+            <button type="button" class="tile" data-shot="site" data-label="Listing website" aria-pressed="false"><span>02</span><strong>Site</strong></button>
+            <button type="button" class="tile" data-shot="leads" data-label="Leads inbox (sample data)" aria-pressed="false"><span>03</span><strong>Leads</strong></button>
+            <button type="button" class="tile" data-shot="ads" data-label="Square ad" aria-pressed="false"><span>04</span><strong>Ads</strong></button>
+            <button type="button" class="tile" data-shot="post" data-label="Social story" aria-pressed="false"><span>05</span><strong>Post</strong></button>
+            <button type="button" class="tile" data-shot="mail" data-label="Postcard" aria-pressed="false"><span>06</span><strong>Mail</strong></button>
+            <button type="button" class="tile" data-shot="charts" data-label="Visits and leads (sample data)" aria-pressed="false"><span>07</span><strong>Charts</strong></button>
+            <button type="button" class="tile" data-shot="performance" data-label="Website check (sample data)" aria-pressed="false"><span>08</span><strong>Performance</strong></button>
           </div>
         </aside>
       </div>
@@ -121,19 +127,19 @@
       <div class="container proof-grid">
         <div>
           <strong>3</strong>
-          <span>inputs: photos, floor plan, a few details</span>
+          <span>inputs</span>
         </div>
         <div>
           <strong>~10 min</strong>
-          <span>to a shareable tour, not a weekend project</span>
+          <span>to a tour</span>
         </div>
         <div>
           <strong>0</strong>
-          <span>360 cameras or special hardware required</span>
+          <span>360 cameras</span>
         </div>
         <div>
           <strong>1 link</strong>
-          <span>works on desktop and phone</span>
+          <span>for every device</span>
         </div>
       </div>
     </section>
@@ -143,18 +149,7 @@
       <div class="container two-col">
         <div class="reveal">
           <p class="eyebrow">The 72-hour window</p>
-          <h2 id="why-title">The first 72 hours matter. Your marketing stack shouldn't eat them.</h2>
-          <p class="muted-copy">
-            Agents know the first few days after a listing goes live are when
-            buyer attention is highest. But assembling social posts,
-            descriptions, and a shareable asset manually takes two to three
-            hours before the listing is even public.
-          </p>
-          <p class="muted-copy">
-            GenieList collapses that window. The tour is built from the photos
-            and floor plan you already have, so the shareable asset is ready
-            when the listing is.
-          </p>
+          <h2 id="why-title">Don't miss it.</h2>
         </div>
 
         <div class="reveal glass-card" aria-label="Time comparison infographic">
@@ -174,21 +169,6 @@
               </div>
             </div>
           </div>
-
-          <ol class="timeline">
-            <li>
-              <strong>Hour 0</strong>
-              <span>Listing goes live.</span>
-            </li>
-            <li>
-              <strong>Hour 1–3</strong>
-              <span>You assemble posts, copy, and links by hand.</span>
-            </li>
-            <li class="timeline-highlight">
-              <strong>Hour 3+</strong>
-              <span>Buyers have already scrolled.</span>
-            </li>
-          </ol>
         </div>
       </div>
     </section>
@@ -198,12 +178,7 @@
       <div class="container">
         <div class="section-head reveal">
           <p class="eyebrow">The web tour</p>
-          <h2 id="live-title">This is the actual GenieList tour experience.</h2>
-          <p>
-            Hover the building, step into the unit, tap a room on the floor
-            plan, and glide into that room's photos. The tour below is the same
-            viewer your buyers will see.
-          </p>
+          <h2 id="live-title">Walk it.</h2>
         </div>
 
         <div class="tour-shell reveal" id="tour-shell">
@@ -215,15 +190,11 @@
               <button class="btn btn-violet" id="launch-tour" type="button">
                 Launch the live tour
               </button>
-              <p>Hover the building · step into the unit · tap a room</p>
-            </div>
+                          </div>
           </div>
         </div>
 
-        <p class="tour-note reveal">
-          Example tour using the 11490 SW Crown Dr #2 sample. Real listing tours use
-          your photos and your floor plan.
-        </p>
+        <p class="tour-note reveal">Sample: 11490 SW Crown Dr #2</p>
       </div>
     </section>
 
@@ -232,11 +203,7 @@
       <div class="container">
         <div class="section-head reveal">
           <p class="eyebrow">Interactive mini-tours</p>
-          <h2 id="mini-title">Three rooms. One link. Zero re-shoots.</h2>
-          <p>
-            Tap a hotspot or a photo tab. This is the same idea as the full
-            tour, reduced to the moments that make a buyer stop scrolling.
-          </p>
+          <h2 id="mini-title">Tap a room.</h2>
         </div>
 
         <div class="tour-grid" id="mini-tour-grid">
@@ -247,30 +214,87 @@
       </div>
     </section>
 
+    <!-- 5b. NEW IN THE APP -->
+    <section class="section section-dark" id="new-tour" aria-labelledby="new-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow">New in the app</p>
+          <h2 id="new-title">Ask. Approve. Done.</h2>
+        </div>
+
+        <div class="nt-tabs" role="tablist" aria-label="New features">
+          <button type="button" class="nt-tab" role="tab" id="nt-tab-0" aria-controls="nt-0" aria-selected="true">Assistant</button>
+          <button type="button" class="nt-tab" role="tab" id="nt-tab-1" aria-controls="nt-1" aria-selected="false">Approve</button>
+          <button type="button" class="nt-tab" role="tab" id="nt-tab-2" aria-controls="nt-2" aria-selected="false">Leads</button>
+          <button type="button" class="nt-tab" role="tab" id="nt-tab-3" aria-controls="nt-3" aria-selected="false">Charts</button>
+        </div>
+
+        <div class="nt-panel glass-card" role="tabpanel" id="nt-0" aria-labelledby="nt-tab-0">
+          <div>
+            <h3>Just ask.</h3>
+            <p>Type what you want done, or attach a photo or file. It runs on your own free Groq key, and you can save more than one.</p>
+          </div>
+          <div class="nt-chat"><p class="nt-me">What listings do I have?</p><p>12 Oak Street and 2 more. Which one shall we work on?</p><p class="nt-me">Save my style: navy and gold</p></div>
+        </div>
+
+        <div class="nt-panel glass-card" role="tabpanel" id="nt-1" aria-labelledby="nt-tab-1" hidden>
+          <div>
+            <h3>You say yes first.</h3>
+            <p>Changes show up as a card. Nothing is changed, sent or published until you press Approve.</p>
+          </div>
+          <div class="nt-chat"><p class="nt-me">Save my style: navy and gold</p><div class="nt-card">Save your look: colors navy and gold<span><i>Cancel</i><b>Approve</b></span></div></div>
+        </div>
+
+        <div class="nt-panel glass-card" role="tabpanel" id="nt-2" aria-labelledby="nt-tab-2" hidden>
+          <div>
+            <h3>Buyers write to you.</h3>
+            <p>Every public tour has an “Ask about this home” button. Messages land in Leads, one tap from a reply.</p>
+          </div>
+          <div class="nt-chat"><p class="nt-ask">Ask about this home</p><div class="nt-card">Sample buyer<small>12 Oak Street · just now</small><em>Is there a showing this weekend?</em></div></div>
+        </div>
+
+        <div class="nt-panel glass-card" role="tabpanel" id="nt-3" aria-labelledby="nt-tab-3" hidden>
+          <div>
+            <h3>See what lands.</h3>
+            <p>Tour views and the leads they bring, for the last 14 days.</p>
+          </div>
+          <div class="nt-chat"><div class="nt-stats"><div><b>53</b>Tour views</div><div><b>3</b>Leads</div></div><div class="nt-bars" role="img" aria-label="Sample bar chart of tour views over 14 days"><u style="height:14%"></u><u style="height:24%"></u><u style="height:19%"></u><u style="height:33%"></u><u style="height:29%"></u><u style="height:43%"></u><u style="height:38%"></u><u style="height:57%"></u><u style="height:48%"></u><u style="height:67%"></u><u style="height:62%"></u><u style="height:86%"></u><u style="height:76%"></u><u style="height:100%"></u></div></div>
+        </div>
+        <p class="tour-note">Sample screens.</p>
+      </div>
+    </section>
+
     <!-- 6. FINAL LISTING EXAMPLES (replaces wrong demo/looks cards) -->
     <section class="section section-paper" id="final-examples" aria-labelledby="examples-title">
       <div class="container">
         <div class="section-head reveal">
           <p class="eyebrow eyebrow-dark">Final listing examples</p>
-          <h2 id="examples-title">This is what ships for your listing.</h2>
-          <p>
-            The real GenieList final listing output for the King City sample:
-            <strong>CROWN</strong> — 11490 SW Crown Dr #2, King City, OR 97224.
-            $149,900 · 1 BED · 1 BATH · 771 SQ FT. Shown as desktop hero,
-            Living Room spread, and mobile card.
-          </p>
+          <h2 id="examples-title">What ships.</h2>
         </div>
 
-        <div class="examples-grid" id="listing-examples-grid">
-          <noscript>
-            <p>Enable JavaScript to load the final listing examples.</p>
-          </noscript>
+        <div class="examples-grid">
+          <figure class="example-card example-desktop reveal">
+            <img src="assets/listing/desktop.jpg" alt="Desktop listing page for 11490 SW Crown Dr #2, the brick condo under a large CROWN headline" width="1326" height="734" loading="lazy">
+            <figcaption class="example-meta">
+              <span class="example-kicker">CROWN · Desktop listing</span>
+              <strong class="example-title">Listing hero</strong>
+            </figcaption>
+          </figure>
+          <figure class="example-card example-living-room reveal">
+            <img src="assets/listing/living-room.jpg" alt="Living room spread with two photos and the room dimensions" width="1314" height="744" loading="lazy">
+            <figcaption class="example-meta">
+              <span class="example-kicker">Living Room · 18'9" x 12'4"</span>
+              <strong class="example-title">Room spread</strong>
+            </figcaption>
+          </figure>
+          <figure class="example-card example-mobile reveal">
+            <img src="assets/listing/mobile.jpg" alt="Phone view of the listing with photo, address and price" width="367" height="739" loading="lazy">
+            <figcaption class="example-meta">
+              <span class="example-kicker">CROWN · Mobile</span>
+              <strong class="example-title">Mobile listing card</strong>
+            </figcaption>
+          </figure>
         </div>
-
-        <p class="fine-print reveal">
-          Actual GenieList final listing pages. Desktop, room spread, and
-          mobile view. Shareable via one link.
-        </p>
       </div>
     </section>
 
@@ -279,43 +303,24 @@
       <div class="container">
         <div class="section-head reveal">
           <p class="eyebrow">From folder to live tour</p>
-          <h2 id="how-title">Three steps. Not a production schedule.</h2>
+          <h2 id="how-title">Three steps.</h2>
         </div>
 
         <div class="step-grid">
           <article class="step-card reveal">
             <span class="step-number">01</span>
-            <h3>Drop in photos + floor plan</h3>
-            <p>
-              Use the listing photos and the floor plan you already have. A
-              phone photo of a paper plan works if it is straight and bright.
-            </p>
+            <h3>Drop in photos + plan</h3>
           </article>
 
           <article class="step-card reveal">
             <span class="step-number">02</span>
-            <h3>Confirm what GenieList reads</h3>
-            <p>
-              GenieList reads rooms, sizes, and hotspots. You fix anything it
-              is unsure about in the editor. People stay in the loop.
-            </p>
+            <h3>Check the rooms</h3>
           </article>
 
           <article class="step-card reveal">
             <span class="step-number">03</span>
-            <h3>Publish one link</h3>
-            <p>
-              Buyers open it on any device. You share it in the MLS, social,
-              email, or a text message.
-            </p>
+            <h3>Share one link</h3>
           </article>
-        </div>
-
-        <div class="how-note reveal">
-          <strong>Honest by design.</strong>
-          GenieList does not invent dimensions or generate fake imagery. It
-          works from the real plan and real photos, and asks you to confirm
-          uncertain rooms.
         </div>
       </div>
     </section>
@@ -325,55 +330,37 @@
       <div class="container">
         <div class="section-head reveal">
           <p class="eyebrow">Two dashboards, one subscription</p>
-          <h2 id="audiences-title">Selling and buying are different jobs.</h2>
-          <p>
-            Pick your role at signup. Your dashboard is built around that
-            workflow instead of making you delete someone else's.
-          </p>
+          <h2 id="audiences-title">Selling or buying.</h2>
         </div>
 
         <div class="audience-grid">
           <article class="audience-card reveal">
             <p class="mini-label">For selling agents</p>
-            <h3>Make the listing the best-looking one in the feed.</h3>
+            <h3>Win the feed.</h3>
             <ul class="check-list">
-              <li>Build a CROWN-level tour from the listing photos you already have</li>
-              <li>Publish one link for MLS, social, and email</li>
-              <li>See visits and leads beside the tour</li>
+              <li>Tour from your photos</li>
+              <li>One link everywhere</li>
+              <li>Visits and leads</li>
             </ul>
-
-            <div class="mini-ui" aria-hidden="true">
-              <div class="mini-ui-top"></div>
-              <div class="mini-ui-row"><span></span><i></i></div>
-              <div class="mini-ui-row"><span></span><i></i></div>
-              <div class="mini-ui-row"><span></span><i></i></div>
-            </div>
 
             <a class="btn btn-violet" data-signup data-role="selling"
                href="https://genielist-app.o87enterprises.workers.dev/?role=selling&amp;promo=GENIE50&amp;utm_source=epk">
-              Start as a selling agent
+              I'm selling
             </a>
           </article>
 
           <article class="audience-card reveal">
             <p class="mini-label">For buying agents</p>
-            <h3>Help clients see the home before the showing.</h3>
+            <h3>See it first.</h3>
             <ul class="check-list">
-              <li>Build a tour from a property you are showing</li>
-              <li>Send a link that answers “what does it feel like?”</li>
-              <li>Keep clients engaged during a long search</li>
+              <li>Tour any home you show</li>
+              <li>Send one link</li>
+              <li>Keep clients engaged</li>
             </ul>
-
-            <div class="mini-ui mini-ui-buying" aria-hidden="true">
-              <div class="mini-ui-top"></div>
-              <div class="mini-ui-row"><span></span><i></i></div>
-              <div class="mini-ui-row"><span></span><i></i></div>
-              <div class="mini-ui-row"><span></span><i></i></div>
-            </div>
 
             <a class="btn btn-violet" data-signup data-role="buying"
                href="https://genielist-app.o87enterprises.workers.dev/?role=buying&amp;promo=GENIE50&amp;utm_source=epk">
-              Start as a buying agent
+              I'm buying
             </a>
           </article>
         </div>
@@ -386,11 +373,7 @@
         <div class="offer-card reveal">
           <div class="offer-copy">
             <p class="eyebrow">Prelaunch offer</p>
-            <h2 id="offer-title">Try it on your next listing. Pay nothing today.</h2>
-            <p class="lede">
-              Build your first tour in about ten minutes. If it does not save
-              you time on your next listing, you have paid nothing.
-            </p>
+            <h2 id="offer-title">First month free.</h2>
           </div>
 
           <div class="offer-parts" aria-label="Offer details">
@@ -424,19 +407,15 @@
           <div class="offer-actions">
             <a class="btn btn-violet" data-signup data-role="selling"
                href="https://genielist-app.o87enterprises.workers.dev/?role=selling&amp;promo=GENIE50&amp;utm_source=epk">
-              I sell listings — start free
+              Selling — start free
             </a>
             <a class="btn btn-glass" data-signup data-role="buying"
                href="https://genielist-app.o87enterprises.workers.dev/?role=buying&amp;promo=GENIE50&amp;utm_source=epk">
-              I buy for clients — start free
+              Buying — start free
             </a>
           </div>
 
-          <p class="offer-fine">
-            No card required for the free month. The promo code is applied at
-            signup. After the first month, the next three months are 50% off,
-            then the standard plan applies.
-          </p>
+          <p class="offer-fine">Code applies at signup. Standard plan after month 4.</p>
         </div>
       </div>
     </section>
@@ -445,45 +424,16 @@
     <section class="section section-dark" id="faq" aria-labelledby="faq-title">
       <div class="container narrow">
         <div class="section-head reveal">
-          <p class="eyebrow">Questions agents actually ask</p>
-          <h2 id="faq-title">Before you try it.</h2>
+          <p class="eyebrow">FAQ</p>
+          <h2 id="faq-title">Quick answers.</h2>
         </div>
 
         <div class="faq-list reveal">
-          <details>
-            <summary>Do I need a 360 camera?</summary>
-            <p>No. GenieList builds the tour from standard listing photos and a floor plan.</p>
-          </details>
-
-          <details>
-            <summary>What if my floor plan is a PDF or an image?</summary>
-            <p>
-              GenieList reads the plan and asks you to confirm anything it is
-              unsure about. A straight, bright phone photo of a paper plan can
-              work.
-            </p>
-          </details>
-
-          <details>
-            <summary>Can I use the photos I already have?</summary>
-            <p>Yes. That is the point. No re-shoot and no special hardware.</p>
-          </details>
-
-          <details>
-            <summary>What happens after the free month?</summary>
-            <p>
-              The next three months are 50% off with the promo code. After
-              that, the standard plan applies. Cancel anytime.
-            </p>
-          </details>
-
-          <details>
-            <summary>Is this only for selling agents?</summary>
-            <p>
-              No. Selling agents and buying agents choose their role at signup
-              and get a dashboard built around that workflow.
-            </p>
-          </details>
+          <details><summary>360 camera?</summary><p>No.</p></details>
+          <details><summary>PDF or photo floor plan?</summary><p>Yes. You confirm unclear rooms.</p></details>
+          <details><summary>My existing photos?</summary><p>Yes.</p></details>
+          <details><summary>After the free month?</summary><p>50% off for 3 months. Cancel anytime.</p></details>
+          <details><summary>Buying agents too?</summary><p>Yes.</p></details>
         </div>
       </div>
     </section>
@@ -497,10 +447,7 @@
           <span class="brand-dot" aria-hidden="true"></span>
           <span class="brand-name">GenieList</span>
         </a>
-        <p class="footer-copy">
-          Turn listing photos and a floor plan into an interactive CROWN-level
-          tour. Built by O87 Enterprises.
-        </p>
+        <p class="footer-copy">By O87 Enterprises.</p>
       </div>
 
       <div class="footer-links">
@@ -514,15 +461,38 @@
       </div>
 
       <p class="footer-fine">
-        © <span id="year">2026</span> GenieList. Example tours use the 11490 SW Crown Dr #2 demo data.
+        © <span id="year">2026</span> GenieList. Demo data shown.
       </p>
     </div>
   </footer>
 
-  <a class="mobile-cta" data-signup data-role="selling"
-     href="https://genielist-app.o87enterprises.workers.dev/?promo=GENIE50&amp;utm_source=epk">
-    Start free
-  </a>
+  <dialog class="share-dialog" id="share-dialog" aria-labelledby="share-title">
+    <button class="share-close" type="button" aria-label="Close">&times;</button>
+    <h2 id="share-title">Share GenieList</h2>
+
+    <form data-send="email">
+      <label for="share-email">Friend's email</label>
+      <div class="share-row">
+        <input id="share-email" type="email" required autocomplete="off" placeholder="name@example.com">
+        <button class="btn btn-violet btn-small">Email it</button>
+      </div>
+    </form>
+
+    <form data-send="sms">
+      <label for="share-phone">Friend's mobile number</label>
+      <div class="share-row">
+        <input id="share-phone" type="tel" required autocomplete="off" pattern="[0-9+()\-. ]{7,}" placeholder="(503) 555-0123">
+        <button class="btn btn-violet btn-small">Text it</button>
+      </div>
+    </form>
+
+    <div class="share-more">
+      <a class="btn btn-glass btn-small" id="share-facebook" target="_blank" rel="noopener">Facebook</a>
+      <button class="btn btn-glass btn-small" type="button" id="share-native" hidden>More apps</button>
+      <button class="btn btn-glass btn-small" type="button" id="share-copy">Copy link</button>
+    </div>
+    <p class="share-note" role="status">Your own email or messages app opens with the link filled in. Press send there.</p>
+  </dialog>
 
   <script src="assets/generated/config.js"></script>
   <script src="epk.js"></script>
