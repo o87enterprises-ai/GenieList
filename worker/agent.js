@@ -1,17 +1,32 @@
-// The chat agent's server half: keeps each person's Groq keys (encrypted) and asks Groq which action fits what they
-// typed. It only proposes: nothing runs here. The key is never returned or logged, and Groq's own words about
+// The chat agent's server half: keeps each person's AI keys (encrypted) and asks their provider which action fits what they
+// typed. It only proposes: nothing runs here. The key is never returned or logged, and the provider's own words about
 // errors are not passed on.
 // Secrets: AGENT_KEY_SECRET (32+ random characters), SUPABASE_SERVICE_ROLE_KEY.
 import { ACTIONS, AREAS, ID_KINDS, areaOf, checkArgs, toolsFor } from '../web/agent/actions.js';
+import { MODEL_SHAPE, PROVIDERS, customBase, detect, pickModel } from '../web/agent/providers.js';
 import { SECRET_REPLY, looksSecret, secretIn } from '../web/agent/safety.js';
 import { db, json, signedIn } from './common.js';
 
-const MODEL = 'qwen/qwen3.8-27b';
 const MAX_KEYS = 10;
-const KEY_SHAPE = /^gsk_[A-Za-z0-9_-]{16,200}$/;
+const KEY_SHAPE = /^[A-Za-z0-9_.:-]{16,300}$/;
 // a one-line input drops the line breaks of a pasted list, so also split before each "gsk_"
 const splitKeys = (text) => String(text ?? '').split(/[\s,;]+|(?=gsk_)/).filter(Boolean);
-const GROQ = 'https://api.groq.com/openai/v1/';
+
+// A saved entry is { p: provider, k: key, m: model, u: address for a custom one }. A Groq key on its own line is
+// the older form and stays that way.
+const readEntries = (text) => String(text ?? '').split('\n').flatMap((line) => {
+  if (!line.startsWith('{')) return splitKeys(line).map((k) => ({ p: 'groq', k }));
+  try { return [JSON.parse(line)]; } catch { return []; }
+});
+const writeEntries = (entries) => entries.map((e) => (e.p === 'groq' && !e.m ? e.k : JSON.stringify(e))).join('\n');
+const entry = (e) => (typeof e === 'string' ? { p: 'groq', k: e } : e);
+const provider = (e) => (e.p === 'custom' ? { name: 'your provider', base: e.u } : PROVIDERS[e.p]);
+const modelOf = (e) => e.m || PROVIDERS[e.p]?.fallback;
+const headers = (e) => ({
+  authorization: `Bearer ${e.k}`,
+  // Anthropic's model list wants its own two headers
+  ...(e.p === 'anthropic' && { 'x-api-key': e.k, 'anthropic-version': '2023-06-01' }),
+});
 const MAX_BODY = 18_000_000;
 const MAX_IMAGE = 5_600_000; // about 4 MB of picture, the most Groq takes inline
 
@@ -35,13 +50,30 @@ export async function open(secret, userId, sealed) {
   return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: utf8(userId) }, await cipher(secret), data));
 }
 
-async function testKey(key, f) {
+// Checks the key and settles which model it will use. Returns { result, model }.
+async function testKey(e, f) {
+  const at = provider(e);
+  const verdict = (status) => (status === 401 || status === 403 ? 'rejected' : 'unreachable');
+  const send = (path, init) => f(at.base + path, { ...init, redirect: 'manual', signal: AbortSignal.timeout(15_000) });
   try {
-    const r = await f(GROQ + 'models', { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10_000) });
-    if (r.ok) return 'ok';
-    return r.status === 401 || r.status === 403 ? 'rejected' : 'unreachable';
+    let model = e.m;
+    let listed = false;
+    const r = await send('/models', { headers: headers(e) });
+    if (r.ok) {
+      listed = true;
+      if (!model) model = pickModel(e.p, ((await r.json().catch(() => null))?.data ?? []).map((x) => x.id));
+    } else if (r.status === 401 || r.status === 403 || (e.p === 'gemini' && r.status === 400)) return { result: 'rejected' }; // Google says 400 for a bad key
+    model ||= at.fallback;
+    if (!model) return { result: listed ? 'nomodel' : 'unreachable' };
+    // these lists answer anyone, so only a chat shows whether the key is good
+    if (at.open || e.p === 'custom') {
+      const c = await send('/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', ...headers(e) }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'Hi' }], max_tokens: 5 }) });
+      // a key that is over its limit is still a good key
+      if (!c.ok && c.status !== 429) return { result: verdict(c.status) };
+    } else if (!listed) return { result: 'unreachable' };
+    return { result: 'ok', model };
   } catch {
-    return 'unreachable';
+    return { result: 'unreachable' };
   }
 }
 
@@ -50,7 +82,7 @@ const upsert = (env, f, table, row) =>
   db(env, f, `${table}?on_conflict=user_id`, { method: 'POST', headers: { prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(row) });
 
 
-/* ---------------- asking Groq ---------------- */
+/* ---------------- asking the provider ---------------- */
 class BadKey extends Error {}
 
 const SYSTEM = [
@@ -83,55 +115,63 @@ const which = (detail) => {
 };
 
 export const UPGRADE = 'console.groq.com/settings/billing/plans';
-const limit = (retryAfter, detail) => {
+const limit = (retryAfter, detail, e) => {
   const day = /per day|\((RPD|TPD)\)/i.test(detail) || retryAfter > 600;
   const [n, unit] = retryAfter >= 3600 ? [Math.ceil(retryAfter / 3600), 'hour'] : retryAfter >= 60 ? [Math.ceil(retryAfter / 60), 'minute'] : [retryAfter, 'second'];
+  if (e.p !== 'groq') {
+    return { kind: 'limit', retryAfter, text: `${provider(e).name} is at its limit. Try again in ${n} ${unit}${n === 1 ? '' : 's'}, or add another provider's key to keep going.` };
+  }
   return { kind: 'limit', retryAfter, text: `${day ? "You've used up today's free Groq allowance" : "You've reached Groq's limit for this minute"}${which(detail)}. Try again in ${n} ${unit}${n === 1 ? '' : 's'}. For higher limits now, upgrade your Groq account: ${UPGRADE}` };
 };
 
 // One request, no retry: the free allowance is small.
-async function once(key, messages, tools, f) {
+async function once(e, messages, tools, f) {
+  const at = provider(e);
   let status, body, after;
   try {
-    const r = await f(GROQ + 'chat/completions', {
+    // some settings are only understood by some providers
+    const tuned = e.p === 'groq' ? { reasoning_effort: 'none', max_tokens: 1024, temperature: 0.2, ...(tools && { parallel_tool_calls: false }) }
+      : e.p === 'openai' ? { max_completion_tokens: 2048 } : { max_tokens: 1024, temperature: 0.2 };
+    const r = await f(at.base + '/chat/completions', {
+      redirect: 'manual',
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-      // no thinking: it would be paid for out of the same small token budget
-      body: JSON.stringify({ model: MODEL, messages, tools, parallel_tool_calls: tools ? false : undefined, reasoning_effort: 'none', max_tokens: 1024, temperature: 0.2 }),
+      headers: { 'content-type': 'application/json', ...headers(e) },
+      body: JSON.stringify({ model: modelOf(e), messages, tools, ...tuned }),
       signal: AbortSignal.timeout(45_000),
     });
     status = r.status;
     after = Math.ceil(Number(r.headers.get('retry-after'))) || 60;
     body = await r.json().catch(() => null);
   } catch {
-    throw new Error('Groq could not be reached.'); // the thrown message can quote the request headers
+    throw new Error(`${at.name} could not be reached.`); // the thrown message can quote the request headers
   }
   if (status === 401) throw new BadKey('rejected');
-  if (status === 429) return { reply: limit(after, String(body?.error?.message ?? '')) };
+  if (status === 429) return { reply: limit(after, String(body?.error?.message ?? ''), e) };
   if (status === 413) return { reply: { kind: 'say', text: 'That was too much at once for the free allowance. Send a shorter message or fewer files.' } };
   if (status === 400 && body?.error?.code === 'tool_use_failed') return { reply: AGAIN };
   const message = body?.choices?.[0]?.message;
   if (status !== 200 || !message) {
-    console.error(`Groq answered ${status} ${String(body?.error?.code ?? '')}`); // the status and code only, never its message
-    throw new Error(`Groq answered ${status}.`);
+    console.error(`${at.name} answered ${status} ${String(body?.error?.code ?? '')}`); // the status and code only, never its message
+    throw new Error(`${at.name} answered ${status}.`);
   }
   return { message };
 }
 
-// Tries each key in turn, starting with the last one that worked, past any that is limited or refused.
+// Tries each key in turn, starting with the last one that worked, past any that is limited, refused or failing.
 function rotate(keys, f) {
   let at = 0;
   return async (messages, tools) => {
-    let soonest;
+    let soonest, failed;
     for (let tried = 0; tried < keys.length; tried++, at = (at + 1) % keys.length) {
       try {
-        const got = await once(keys[at], messages, tools, f);
+        const got = await once(entry(keys[at]), messages, tools, f);
         if (got.reply?.kind !== 'limit') return got;
         if (!soonest || got.reply.retryAfter < soonest.retryAfter) soonest = got.reply;
       } catch (e) {
-        if (!(e instanceof BadKey)) throw e;
+        if (!(e instanceof BadKey)) failed = e;
       }
     }
+    if (!soonest && failed) throw failed;
     if (!soonest) throw new BadKey('rejected');
     return { reply: keys.length > 1 ? { ...soonest, text: `All ${keys.length} keys are limited. ${soonest.text}` } : soonest };
   };
@@ -250,7 +290,7 @@ async function route(request, env, f, path, user) {
   const storedKeys = async () => {
     const [row] = await db(env, f, `agent_keys?${mine}&select=groq_key`);
     // a key sealed with an old secret cannot be opened: ask for it again
-    return row ? open(env.AGENT_KEY_SECRET, user.id, row.groq_key).then(splitKeys, () => []) : [];
+    return row ? open(env.AGENT_KEY_SECRET, user.id, row.groq_key).then(readEntries, () => []) : [];
   };
 
   if (path === 'key') {
@@ -259,18 +299,32 @@ async function route(request, env, f, path, user) {
     if (method === 'POST') {
       // new keys are added to the saved ones; nothing is saved unless every one of them works
       const given = splitKeys(typeof body.key === 'string' ? body.key : '');
-      if (!given.length) return json({ error: 'A Groq key starts with gsk_. Copy the whole key and paste it here.' }, 400);
+      if (!given.length) return json({ error: 'Copy the whole key and paste it here.' }, 400);
+      const chosen = typeof body.provider === 'string' && body.provider ? body.provider : null;
+      if (chosen && chosen !== 'custom' && !Object.hasOwn(PROVIDERS, chosen)) return json({ error: 'Unknown provider.' }, 400);
+      const model = typeof body.model === 'string' ? body.model.trim() : '';
+      if (model && !MODEL_SHAPE.test(model)) return json({ error: 'That model name has characters it cannot have.' }, 400);
+      const address = chosen === 'custom' ? customBase(body.url) : null;
+      if (chosen === 'custom' && !(address && model)) return json({ error: 'A custom provider needs a public https address and a model name.' }, 400);
+      // in a pasted list, one that is not recognised is taken to be the same kind as the rest, and tested as that
+      const like = given.map(detect).find(Boolean);
+      const added = given.map((k) => ({ p: chosen ?? detect(k) ?? like, k }));
+      if (added.some((e) => !e.p)) return json({ error: "I can't tell which provider that key is from. Choose it from the list." }, 400);
       const saved = await storedKeys();
-      const all = [...new Set([...saved, ...given])];
-      if (all.length > MAX_KEYS) return json({ error: `You can save up to ${MAX_KEYS} keys.` }, 400);
-      const tests = await Promise.all(given.map((k) => (KEY_SHAPE.test(k) ? testKey(k, f) : 'rejected')));
-      const bad = tests.indexOf('rejected');
+      if (new Set([...saved, ...added].map((e) => e.k)).size > MAX_KEYS) return json({ error: `You can save up to ${MAX_KEYS} keys.` }, 400);
+      for (const e of added) Object.assign(e, model && { m: model }, address && { u: address });
+      const tests = await Promise.all(added.map((e) => (KEY_SHAPE.test(e.k) ? testKey(e, f) : { result: 'rejected' })));
+      const bad = tests.findIndex((t) => t.result === 'rejected');
       if (bad >= 0) {
         const which = given.length > 1 ? `Key ${bad + 1} of ${given.length}` : 'that key';
-        return json({ error: `Groq didn't accept ${which}. A key starts with gsk_: copy the whole key.` }, 400);
+        return json({ error: `${provider(added[bad]).name} didn't accept ${which}. Copy the whole key.` }, 400);
       }
-      if (tests.includes('unreachable')) return json({ error: 'Groq could not be reached. Try again in a minute.' }, 502);
-      await upsert(env, f, 'agent_keys', { user_id: user.id, groq_key: await seal(env.AGENT_KEY_SECRET, user.id, all.join('\n')), updated_at: new Date().toISOString() });
+      if (tests.some((t) => t.result === 'nomodel')) return json({ error: 'I could not choose a model for that provider. Type a model name too.' }, 400);
+      if (tests.some((t) => t.result === 'unreachable')) return json({ error: `${provider(added[0]).name} could not be reached. Try again in a minute.` }, 502);
+      // a Groq key keeps its short saved form unless a model was asked for
+      added.forEach((e, i) => { if (e.p !== 'groq') e.m = tests[i].model; });
+      const all = [...saved.filter((s) => !added.some((e) => e.k === s.k)), ...added];
+      await upsert(env, f, 'agent_keys', { user_id: user.id, groq_key: await seal(env.AGENT_KEY_SECRET, user.id, writeEntries(all)), updated_at: new Date().toISOString() });
       return json({ has: true, count: all.length });
     }
   }

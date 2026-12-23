@@ -1,7 +1,7 @@
 // What may not be typed into the chat. Used by the browser (before sending or storing) and by the Worker.
 export const SECRET_REPLY = "Don't paste keys or card numbers here. Keys go in the key box.";
 
-const KEYS = /(?<![A-Za-z0-9_-])(?:(?:gsk_|sk_|sk-|rk_|whsec_|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|nvapi-|sbp_|sb_secret_)[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})/;
+const KEYS = /(?<![A-Za-z0-9_-])(?:(?:gsk_|csk-|xai-|hf_|sk_|sk-|rk_|whsec_|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|nvapi-|sbp_|sb_secret_)[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,}|AQ\.[A-Za-z0-9_-]{30,}|[0-9a-f]{32}\.[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})/;
 
 // 13 to 19 digits, unbroken or grouped the way cards are printed, so two phone numbers side by side are not one
 const CARDS = [

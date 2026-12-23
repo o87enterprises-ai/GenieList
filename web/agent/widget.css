@@ -26,7 +26,7 @@
 .gla-note{margin:0;padding:8px 14px;border-top:1px solid var(--line,#8884);font-size:13px}
 .gla-composer{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-top:1px solid var(--line,#8884);margin-top:auto}
 .gla-composer .gla-row{margin:0}
-.gla textarea,.gla input[type=password]{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line,#8884);border-radius:12px;background:none;resize:none;font-size:16px}
+.gla textarea,.gla input[type=password],.gla-guide input,.gla-guide select{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line,#8884);border-radius:12px;background:none;resize:none;font-size:16px}
 .gla-chips{display:flex;flex-wrap:wrap;gap:6px}
 .gla-chip{padding:4px 10px;border:1px solid var(--line,#8884);border-radius:99px;background:none;font-size:12px;cursor:pointer}
 .gla-guide{flex:1;min-height:0;overflow:auto;padding:14px}
@@ -35,6 +35,7 @@
 .gla-guide li{display:flex;align-items:center;gap:12px}
 .gla-pic{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:#8f6df033}
 .gla-guide form{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.gla-guide select option{color:#111}
 .gla-small{font-size:12px;opacity:.7}
 /* room to scroll past the bubble */
 body:has(.gla:not([hidden])) main{padding-bottom:88px}
