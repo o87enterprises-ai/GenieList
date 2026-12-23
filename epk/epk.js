@@ -399,3 +399,47 @@
   var year = document.getElementById("year");
   if (year) year.textContent = String(new Date().getFullYear());
 })();
+/* Share dialog: hands off to the visitor's own apps, so nothing is stored or sent by us. */
+(() => {
+  const dialog = document.getElementById("share-dialog");
+  if (!dialog) return;
+  const url = document.querySelector('link[rel="canonical"]').href;
+  const title = "GenieList";
+  const text = "Check out GenieList: your listing photos and floor plan become an interactive tour.";
+  const message = `${text} ${url}`;
+  const note = dialog.querySelector(".share-note");
+
+  document.querySelectorAll("[data-share]").forEach((button) =>
+    button.addEventListener("click", () => dialog.showModal())
+  );
+  dialog.querySelector(".share-close").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+
+  dialog.querySelectorAll("form[data-send]").forEach((form) =>
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const to = form.querySelector("input").value.trim();
+      location.href = form.dataset.send === "email"
+        ? `mailto:${encodeURIComponent(to).replace("%40", "@")}?subject=${encodeURIComponent("You should see GenieList")}&body=${encodeURIComponent(message)}`
+        : `sms:${to.replace(/[^0-9+]/g, "")}?&body=${encodeURIComponent(message)}`;
+    })
+  );
+
+  document.getElementById("share-facebook").href =
+    `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
+
+  const native = document.getElementById("share-native");
+  if (navigator.share) {
+    native.hidden = false;
+    native.addEventListener("click", () => navigator.share({ title, text, url }).catch(() => {}));
+  }
+
+  document.getElementById("share-copy").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      note.textContent = "Link copied.";
+    } catch {
+      note.textContent = url;
+    }
+  });
+})();

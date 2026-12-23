@@ -8,7 +8,12 @@
   <meta property="og:title" content="GenieList — The tour buyers can't scroll past">
   <meta property="og:description" content="Turn your existing listing photos and floor plan into an interactive tour. First month free, no upfront fee, then 50% off for 3 months.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="assets/generated/social-card.jpg">
+  <meta property="og:url" content="https://genielist-epk.o87enterprises.workers.dev/">
+  <meta property="og:image" content="https://genielist-epk.o87enterprises.workers.dev/assets/social-card.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The GenieList home page: Photos in. Tour out.">
+  <link rel="canonical" href="https://genielist-epk.o87enterprises.workers.dev/">
   <meta name="twitter:card" content="summary_large_image">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -49,7 +54,7 @@
           <path d="M8 20h8"></path>
         </svg>
       </span>
-      <span class="header-count" aria-hidden="true">08</span>
+      <button class="btn btn-small btn-glass" type="button" data-share>Share</button>
       <a class="btn btn-small btn-violet" data-signup data-role="selling"
          href="https://genielist-app.o87enterprises.workers.dev/?promo=GENIE50&amp;utm_source=epk">
         Start free
@@ -83,6 +88,7 @@
             <a class="btn btn-glass" href="#live-tour">
               Launch the live tour
             </a>
+            <button class="btn btn-glass" type="button" data-share>Share with a friend</button>
           </div>
 
           <ul class="hero-points" aria-label="Highlights">
@@ -459,6 +465,34 @@
       </p>
     </div>
   </footer>
+
+  <dialog class="share-dialog" id="share-dialog" aria-labelledby="share-title">
+    <button class="share-close" type="button" aria-label="Close">&times;</button>
+    <h2 id="share-title">Share GenieList</h2>
+
+    <form data-send="email">
+      <label for="share-email">Friend's email</label>
+      <div class="share-row">
+        <input id="share-email" type="email" required autocomplete="off" placeholder="name@example.com">
+        <button class="btn btn-violet btn-small">Email it</button>
+      </div>
+    </form>
+
+    <form data-send="sms">
+      <label for="share-phone">Friend's mobile number</label>
+      <div class="share-row">
+        <input id="share-phone" type="tel" required autocomplete="off" pattern="[0-9+()\-. ]{7,}" placeholder="(503) 555-0123">
+        <button class="btn btn-violet btn-small">Text it</button>
+      </div>
+    </form>
+
+    <div class="share-more">
+      <a class="btn btn-glass btn-small" id="share-facebook" target="_blank" rel="noopener">Facebook</a>
+      <button class="btn btn-glass btn-small" type="button" id="share-native" hidden>More apps</button>
+      <button class="btn btn-glass btn-small" type="button" id="share-copy">Copy link</button>
+    </div>
+    <p class="share-note" role="status">Your own email or messages app opens with the link filled in. Press send there.</p>
+  </dialog>
 
   <script src="assets/generated/config.js"></script>
   <script src="epk.js"></script>

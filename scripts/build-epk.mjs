@@ -312,49 +312,6 @@ writeFileSync(
   `window.GENIELIST_EPK_CONFIG = ${JSON.stringify(config, null, 2)};\n`
 );
 
-/* ------------------------------------------------------------------ */
-/* 8. Social card                                                       */
-/* ------------------------------------------------------------------ */
-const socialSource = dst("assets", "photos", "listing-01.jpg");
-
-if (existsSync(socialSource)) {
-  const overlay = Buffer.from(`
-    <svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#07050d" stop-opacity=".96"/>
-          <stop offset=".58" stop-color="#0d091a" stop-opacity=".72"/>
-          <stop offset="1" stop-color="#07050d" stop-opacity=".36"/>
-        </linearGradient>
-        <radialGradient id="glow" cx="78%" cy="22%" r="42%">
-          <stop offset="0" stop-color="#a78bfa" stop-opacity=".55"/>
-          <stop offset="1" stop-color="#a78bfa" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      <rect width="1200" height="630" fill="url(#g)"/>
-      <rect width="1200" height="630" fill="url(#glow)"/>
-      <circle cx="86" cy="80" r="10" fill="#b79cff"/>
-      <text x="112" y="89" fill="#f4f0ff" font-family="Arial, Helvetica, sans-serif"
-            font-size="26" font-weight="700">GenieList</text>
-      <text x="70" y="232" fill="#ffffff" font-family="Georgia, serif"
-            font-size="64" font-weight="700">The tour buyers</text>
-      <text x="70" y="308" fill="#ffffff" font-family="Georgia, serif"
-            font-size="64" font-style="italic">can't scroll past.</text>
-      <text x="70" y="392" fill="#c4b5fd" font-family="Arial, Helvetica, sans-serif"
-            font-size="26">Turn listing photos + floor plan into a CROWN-level tour.</text>
-      <text x="70" y="486" fill="#e9e2ff" font-family="Arial, Helvetica, sans-serif"
-            font-size="24">First month free · no upfront fee · then 50% off for 3 months</text>
-      <rect x="70" y="520" width="320" height="3" fill="#8b5cf6"/>
-    </svg>
-  `);
-
-  await sharp(socialSource)
-    .resize(1200, 630, { fit: "cover", position: "centre" })
-    .composite([{ input: overlay }])
-    .jpeg({ quality: 86, mozjpeg: true })
-    .toFile(dst("assets", "generated", "social-card.jpg"));
-}
-
 console.log(
   `EPK built → ${out}\n` +
     `  photos optimized: ${photoCount}\n` +
