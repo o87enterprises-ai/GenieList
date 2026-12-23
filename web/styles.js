@@ -17,7 +17,13 @@ window.GLStyles = (function () {
         [].forEach.call(row.children, function (n) { n.setAttribute('aria-pressed', n === b ? 'true' : 'false'); });
       };
       row.appendChild(b);
-      Promise.resolve(picture(p.id)).then(function (src) { img.src = src; }, function (e) { window.GLApp.say(e.message, true); });
+      Promise.resolve(picture(p.id)).then(function (src) {
+        if (!src) { // no sample picture: show the colours themselves
+          var c = p.map ? Object.values(p.map) : Object.keys(list[1].map), chip = el('i');
+          chip.style.cssText = 'display:block;height:96px;border-radius:8px;background:linear-gradient(135deg,' + c[0] + ' 45%,' + c[1] + ' 45% 75%,' + c[3 % c.length] + ' 75%)';
+          b.replaceChild(chip, img);
+        } else img.src = src;
+      }, function (e) { window.GLApp.say(e.message, true); });
     });
     box.appendChild(row);
     var foot = el('div', '', 'row2'), yes = el('button', 'I agree, continue', 'btn'), no = el('button', 'Back', 'link');

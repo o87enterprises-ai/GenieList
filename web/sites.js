@@ -136,11 +136,11 @@ window.GLSite = (function () {
   Object.keys(LOOKS).forEach(function (key) {
     var b = el('button', '', 'look ' + key); b.type = 'button';
     var art = el('img', '', 'art'); art.alt = ''; art.width = 600; art.height = 1200; art.loading = 'lazy';
-    if (GL.demo) art.src = '/demo/looks/' + key + '.jpg';   // the approved designs; sample people, so demo only
-    b.appendChild(art); b.appendChild(el('strong', LOOKS[key][0])); b.appendChild(el('small', LOOKS[key][1]));
+        if (GL.demo) { art.src = '/demo/looks/' + key + '.jpg'; b.appendChild(art); }   // the approved designs; sample people, so demo only
+      b.appendChild(el('strong', LOOKS[key][0])); b.appendChild(el('small', LOOKS[key][1]));
     // first the look in all its colours, then the details
     b.onclick = function () {
-      GLStyles.ask(key, LOOKS[key][0], function (p) { return '/demo/looks/' + key + (p === GLPalettes.all[key][0].id ? '' : '-' + p) + '.jpg'; }, function () { form(key, null); });
+      GLStyles.ask(key, LOOKS[key][0], function (p) { return GL.demo ? '/demo/looks/' + key + (p === GLPalettes.all[key][0].id ? '' : '-' + p) + '.jpg' : ''; }, function () { form(key, null); });
     };
     $('looks').appendChild(b);
   });

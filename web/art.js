@@ -161,7 +161,7 @@ window.GLArt = (function () {
     var pw = g.measureText(d.phone).width + 64 * u, left = W - pad * 3 - pw;
     g.fillStyle = '#f5ede5'; g.beginPath(); g.roundRect(W - pad - pw, foot - 14 * u, pw, 68 * u, 34 * u); g.fill();
     ink(g, d.phone, W - pad - pw / 2, foot + 30 * u, phoneFont, '#0d0807', 'center');
-    ink(g, 'REALTOR® · ' + d.brokerage, pad, foot + 12 * u, make(size(g, 'REALTOR® · ' + d.brokerage, make, left, 27 * u)), '#f5ede5');
+    ink(g, d.brokerage, pad, foot + 12 * u, make(size(g, d.brokerage, make, left, 27 * u)), '#f5ede5');
     var towns = d.towns.slice(0, 4).join(' · ');
     if (towns) { var tf = function (p) { return 'italic 400 ' + p + 'px ' + SERIF; }; ink(g, towns, pad, foot + 52 * u, tf(size(g, towns, tf, left, 28 * u)), '#ff9a45'); }
     ink(g, 'Equal Housing Opportunity', W / 2, H - 22 * u, '400 ' + 17 * u + 'px ' + SANS, '#f5ede566', 'center');
@@ -177,7 +177,7 @@ window.GLArt = (function () {
     tracked(g, d.towns.slice(0, 3).join(' · ') || d.brokerage, pad, 42 * u, 19 * u, '#eeece8', 'left', caps, .2, W * .62);
     tracked(g, d.phone, W - pad, 42 * u, 19 * u, '#eeece8', 'right', caps, .2);
     tracked(g, d.name, W / 2, 128 * u, 30 * u, '#0e0e0e', 'center', '800 #px ' + HEAVY, .22, W - pad * 2);
-    tracked(g, 'REALTOR® · ' + d.brokerage, W / 2, 168 * u, 17 * u, '#0e0e0e', 'center', caps, .34, W - pad * 2);
+    tracked(g, d.brokerage, W / 2, 168 * u, 17 * u, '#0e0e0e', 'center', caps, .34, W - pad * 2);
 
     var band = (kind === 'flyer' ? 330 : tall > 1.5 ? 320 : 210) * u, floor = H - band;
     // the surname is stretched to fill the width whatever its length
@@ -356,7 +356,7 @@ window.GLArt = (function () {
     g.font = serif(74);
     wrap(g, message, 860, 6).forEach(function (row, i) { ink(g, row, pad, 220 + i * 84, serif(74), '#14101c'); });
     ink(g, who.name, pad, 920, sans(48, 600), '#14101c');
-    ink(g, 'REALTOR® · ' + who.brokerage, pad, 980, sans(36), '#4a4458');
+    ink(g, who.brokerage, pad, 980, sans(36), '#4a4458');
     ink(g, who.phone, pad, 1046, sans(48, 500), '#14101c');
     ink(g, 'Equal Housing Opportunity. Not intended to solicit homes already listed.', pad, 1165, sans(24), '#6c667a');
     g.fillStyle = '#14101c22'; g.fillRect(1080, 120, 3, 1035);

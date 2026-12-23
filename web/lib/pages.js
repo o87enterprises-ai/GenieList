@@ -11,7 +11,7 @@ window.GLPages = (function () {
 
   function data(site) {
     var me = read('gl_demo_agent', {});
-    var agent = { name: me.name, title: 'REALTOR®', brokerage: me.brokerage, phone: me.phone };
+    var agent = { name: me.name, title: 'Real Estate Agent', brokerage: me.brokerage, phone: me.phone };
     if (site.look === 'showcase') {
       var h = site.home;
       return GL.rest('tours?select=listing,status,slug').then(function (rows) {

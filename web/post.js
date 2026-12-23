@@ -35,7 +35,7 @@ window.GLPost = (function () {
       line.charAt(0).toUpperCase() + line.slice(1) + ' I’m ' + me.name + ' with ' + me.brokerage + (towns.length ? ', serving ' + towns.slice(0, 3).join(', ') : '') + '.',
       'Thinking about selling in ' + (towns[1] || town) + '? Let’s talk it through, no pressure. ' + me.phone,
       me.about || 'First home or next one, I’ll walk you through each step. ' + me.phone,
-    ][n % 4] + '\n\n' + towns.slice(0, 2).map(tag).join(' ') + (towns.length ? ' ' : '') + '#Realtor';
+    ][n % 4] + '\n\n' + towns.slice(0, 2).map(tag).join(' ') + (towns.length ? ' ' : '') + '#RealEstate';
   }
 
   var chosen = function () {
