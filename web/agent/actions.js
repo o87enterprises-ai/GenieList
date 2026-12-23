@@ -161,6 +161,15 @@ export const ACTIONS = [
 
 /** Changes the agent does not make, and why. */
 export const EXCLUDED = {
+  "unknown:GL.rest('clients?id=eq.' + encodeURIComponent(c.id), { method: 'DELETE' }).then(open, fail);": 'ends a client\'s private link; the person presses Delete and confirms',
+  "unknown:return fetch(c.url + '/rest/v1/rpc/' + fn, { method: 'POST', body: JSON.stringify(Object.assign({ p_token: token }, args)),": 'portal.js: the client\'s own page, not the account holder',
+  'rpc:public_portal': 'the client opening their own page',
+  'rpc:public_portal_tick': 'the client ticking their own checklist',
+  'rpc:public_portal_answer': 'the client answering a showing time',
+  'rpc:public_portal_ask': 'the client writing to the agent',
+  "unknown:GL.rest('rpc/portal_reply', { method: 'POST', body: { p_id: c.id, p_text: text } }).then(function (ok) {": 'a message to a client; the person writes and sends it',
+  'rpc:portal_reply': 'a message to a client; the person writes and sends it',
+  'ls:genielist.agentcard': 'remembers the agent name and phone for the next client form',
   'ls:gl_promo': 'keeps the promo code from the sign-up link until checkout; paying is the person\'s own step',
   'auth:signIn': 'passwords: the person signs in themselves',
   'auth:signUp': 'passwords: the person creates the account themselves',

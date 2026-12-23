@@ -48,7 +48,7 @@ main{flex:1;min-width:0;overflow:auto;padding:8px 16px 28px}
 .hero .bubble{position:absolute;z-index:3;bottom:0;width:100%;text-align:center;text-shadow:0 2px 24px var(--bg),0 0 44px var(--bg)}
 #vAuth .bubble{margin:28px 0 8px}
 
-.tiles{counter-reset:t;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding-top:22px}
+.tiles{counter-reset:t;display:grid;gap:10px;padding-top:22px}
 .tile{counter-increment:t;position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1/.86;border:1px solid var(--line);border-radius:22px;background:var(--panel);backdrop-filter:blur(14px);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-weight:500;font-size:14px;cursor:pointer;transition:transform .6s var(--ease),border-color .3s,color .3s}
 .tile::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(160deg,#e9e2ff,var(--lilac) 55%,#8f6df0);transform:scaleY(0);transform-origin:bottom;transition:transform .6s var(--ease)}
@@ -216,3 +216,39 @@ input[type=file]{font-size:13px}
   .ask .btn{padding:0 20px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* client pages (portal.html) and the Clients screen */
+.tiles{grid-template-columns:repeat(3,1fr)}
+.card h2{margin:0;font:italic 400 26px var(--serif)}
+.card p{margin:0}
+.stages{display:flex;gap:6px;margin:0;padding:0;list-style:none}
+.stages li{flex:1;min-width:0;padding-top:10px;border-top:4px solid var(--line);font-size:12px;line-height:1.3;color:var(--mut)}
+.stages li.past{border-color:#8f6df0}
+.stages li.now{border-color:var(--accent);color:var(--ink);font-weight:600}
+.tick{flex-direction:row;align-items:center;gap:12px;min-height:40px;font-size:16px;font-weight:400;color:var(--ink);cursor:pointer}
+.tick input{width:22px;height:22px;flex:none;accent-color:#8f6df0}
+.tick input:checked+span{color:var(--mut);text-decoration:line-through}
+.home-row{display:flex;flex-direction:column;gap:6px;padding-top:14px;border-top:1px solid var(--line)}
+.plain{list-style:none;margin:8px 0 0;padding:0}
+.plain li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0}
+.card textarea{width:100%;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:12px;resize:vertical}
+.card .ask{margin:0}
+.card .ask input{min-height:48px}
+
+/* nine tiles make three rows of three: kept short so home still fits one screen */
+.tile{aspect-ratio:1/.44;gap:8px}
+@media (max-width:700px){.tile{aspect-ratio:1/.82}}
+
+.place{display:flex;flex-direction:column;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.place input{width:100%}
+.showmap{height:260px;border-radius:14px;overflow:hidden;isolation:isolate;background:var(--panel)}
+.showmap .leaflet-control-layers{color:#160b33}
+.showmap .leaflet-control-layers label{display:block;color:inherit}
+.showmap .leaflet-control-layers label input{width:auto;margin:0 6px 0 0;padding:0;vertical-align:middle}
+.showmap .pin{border:3px solid #fff;border-radius:50%;background:#8f6df0;box-shadow:0 2px 10px #0009}
+
+.thread{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto}
+.thread:empty{display:none}
+.bubble-msg{align-self:flex-start;max-width:85%;padding:9px 13px;border-radius:16px;background:var(--panel);border:1px solid var(--line);overflow-wrap:anywhere;white-space:pre-wrap}
+.bubble-msg.me{align-self:flex-end;background:#8f6df0;border-color:transparent;color:#fff}
+.bubble-msg small{display:block;opacity:.65;font-size:.75rem;margin-top:2px}
