@@ -6,6 +6,7 @@
 
   function say(text, bad) { var m = $('msg'); m.textContent = text || ''; m.hidden = !text; m.className = 'msg' + (bad ? ' bad' : ''); }
   var ICONS = {
+    key: '<circle cx="8" cy="15" r="5"/><path d="M11.5 11.5L21 2M17 6l3 3"/>',
     home: '<path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
     globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c3 3 4 6.5 4 10s-1 7-4 10c-3-3-4-6.5-4-10s1-7 4-10z"/>',
     send: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
@@ -28,7 +29,8 @@
   var TILES = [
     ['Tour', 'box', /tour|3d|listing|photo/i],
     ['Site', 'globe', /site|web|page/i],
-    ['Leads', 'users', /lead|buyer|client/i],
+    ['Leads', 'users', /lead|inquir|message/i],
+    ['Clients', 'key', /client|buyer|seller|portal/i],
     ['Ads', 'megaphone', /\bads?\b|advert/i],
     ['Post', 'send', /post|social/i],
     ['Mail', 'mail', /mail|postcard|farm/i],
@@ -38,7 +40,7 @@
 
   // All pre-built modules are enabled in the main app.
   var works = function (label) {
-    return label === 'Tour' || label === 'Site' || label === 'Leads' || label === 'Charts' ||
+    return label === 'Tour' || label === 'Site' || label === 'Leads' || label === 'Clients' || label === 'Charts' ||
       label === 'Performance' || label === 'Ads' || label === 'Post' || label === 'Mail';
   };
 
@@ -50,6 +52,7 @@
       var mods = {
         Site: window.GLSite,
         Leads: window.GLLeads,
+        Clients: window.GLClients,
         Charts: window.GLCharts,
         Performance: window.GLPerf,
         Ads: window.GLAds,
@@ -89,7 +92,7 @@
   }
 
   function view(name) {
-    ['vAuth', 'vHome', 'vTours', 'vNew', 'vSite', 'vLook', 'vSiteForm', 'vLeads', 'vCharts', 'vPerf', 'vAds', 'vPost', 'vMail', 'vSettings'].forEach(function (v) { $(v).hidden = v !== name; });
+    ['vAuth', 'vHome', 'vTours', 'vNew', 'vSite', 'vLook', 'vSiteForm', 'vLeads', 'vClients', 'vCharts', 'vPerf', 'vAds', 'vPost', 'vMail', 'vSettings'].forEach(function (v) { $(v).hidden = v !== name; });
     if (name === 'vSettings' && window.GLBilling) GLBilling($('plans'));
     var u = GL.user(); $('who').textContent = (u && u.email) || '';
     $('meBtn').hidden = !u; $('meBtn').textContent = u ? u.email.slice(0, 2).toUpperCase() : '';
@@ -309,7 +312,7 @@
     if (/walkthrough|preview|demo/i.test(q)) return open_('Walkthrough');
     // Tour is tried last: "post my listing" means Post
     var hit = TILES.slice(1).concat(TILES[0]).filter(function (t) { return t[2].test(q); })[0];
-    if (hit) open_(hit[0]); else say('Try "tour", "site", "leads", "ads", "post", "mail", "charts", "performance", or "walkthrough".');
+    if (hit) open_(hit[0]); else say('Try "tour", "site", "leads", "clients", "ads", "post", "mail", "charts", "performance", or "walkthrough".');
   };
   $('newBtn').onclick = function () {
     say(''); $('newGo').disabled = false; $('newForm').reset();

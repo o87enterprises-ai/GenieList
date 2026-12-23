@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 
 const PORT = 8799;
-const users = new Map(), tours = new Map(), files = new Map();
+const users = new Map(), tours = new Map(), files = new Map(), clients = new Map();
 let freeUsed = false;
 
 const session = (u) => ({ access_token: u.id, refresh_token: u.id, expires_in: 3600, user: { id: u.id, email: u.email } });
@@ -76,6 +76,34 @@ createServer(async (req, res) => {
       return send(204, null);
     }
     return send(200, rows);
+  }
+  if (p === '/rest/v1/clients') {
+    const id = url.searchParams.get('id')?.replace('eq.', '');
+    if (req.method === 'POST') {
+      const c = { id: randomUUID(), owner_id: uid, token: (randomUUID() + randomUUID()).replace(/-/g, ''), done: [], answers: {}, messages: [], tour_ids: [], ...body() };
+      clients.set(c.id, c);
+      return send(201, [c]);
+    }
+    const rows = [...clients.values()].filter((c) => c.owner_id === uid && (!id || c.id === id));
+    if (req.method === 'PATCH') { rows.forEach((c) => Object.assign(c, body())); return send(204, null); }
+    if (req.method === 'DELETE') { rows.forEach((c) => clients.delete(c.id)); return send(204, null); }
+    return send(200, rows);
+  }
+  if (p === '/rest/v1/rpc/portal_reply') {
+    const b = body(), c = clients.get(b.p_id);
+    if (!c || c.owner_id !== uid) return send(200, false);
+    c.messages.push({ from: 'agent', text: b.p_text, at: new Date().toISOString() });
+    return send(200, true);
+  }
+  if (p.startsWith('/rest/v1/rpc/public_portal')) {
+    const b = body(), c = [...clients.values()].find((x) => x.token === b.p_token), fn = p.slice('/rest/v1/rpc/'.length);
+    if (!c) return send(200, fn === 'public_portal' ? null : false);
+    if (fn === 'public_portal_tick') c.done = c.done.filter((k) => k !== b.p_key).concat(b.p_on ? [b.p_key] : []);
+    if (fn === 'public_portal_answer') c.answers[b.p_showing] = b.p_answer;
+    if (fn === 'public_portal_ask') c.messages.push({ from: 'client', text: b.p_message, at: new Date().toISOString() });
+    if (fn !== 'public_portal') return send(200, true);
+    return send(200, { kind: c.kind, name: c.name, agent: c.agent_name, phone: c.agent_phone, stage: c.stage, note: c.note, links: c.links, showings: c.showings, done: c.done, answers: c.answers, messages: c.messages,
+      tours: c.tour_ids.map((i) => tours.get(i)).filter((t) => t?.status === 'published').map((t) => ({ title: t.listing.property.address, slug: t.slug, ...(c.kind === 'seller' && { views: t.views || 0, inquiries: t.inquiries || 0 }) })) });
   }
   send(404, { message: 'not in the mock: ' + p });
 }).listen(PORT, '127.0.0.1', () => console.log('mock supabase on http://127.0.0.1:' + PORT));

@@ -121,6 +121,33 @@
       <ul id="leads" class="tours"></ul>
     </section>
 
+    <section id="vClients" class="page" hidden>
+      <div class="row"><h1>Clients</h1><button class="btn" type="button" id="newClient">New client</button></div>
+      <div id="clientList">
+        <p class="lede">A private page for each buyer or seller.</p>
+        <ul id="clients" class="tours"></ul>
+      </div>
+      <div id="clientChat" class="card" hidden>
+        <h2>Messages</h2>
+        <div id="clientThread" class="thread" aria-live="polite"></div>
+        <form id="replyForm" class="ask"><input name="reply" required maxlength="2000" autocomplete="off" placeholder="Type a message" aria-label="Your reply"><button class="btn" type="submit">Send</button></form>
+      </div>
+      <form id="clientForm" class="card" hidden>
+        <label>They are<select name="kind"><option value="seller">Selling</option><option value="buyer">Buying</option></select></label>
+        <label>Their name<input name="who" required maxlength="120" autocomplete="off"></label>
+        <label>Their phone or email (optional)<input name="contact" maxlength="200" autocomplete="off"></label>
+        <label>Where they are<select name="stage"></select></label>
+        <label>Note to them (optional)<input name="note" maxlength="1000"></label>
+        <div><p class="lede">Homes from your tours</p><div id="clientTours"></div></div>
+        <label>Other homes, one per line: name | link<textarea name="links" rows="3" maxlength="4000" placeholder="12 Oak Street | https://..."></textarea></label>
+        <div class="fields"><label>Showing time<input name="showing" type="datetime-local"></label><label>Showing address<input name="showAt" maxlength="200" autocomplete="off" placeholder="Street, city, state"></label><button class="link" type="button" id="addShowing">Add showing</button><ul id="clientShowings" class="plain"></ul></div>
+        <label>Your name<input name="agent" maxlength="120" autocomplete="name"></label>
+        <label>Your phone, for text and call<input name="phone" type="tel" maxlength="40" autocomplete="tel"></label>
+        <button class="btn" type="submit" id="clientGo">Save</button>
+        <button class="link" type="button" id="clientBack">‹ Back</button>
+      </form>
+    </section>
+
     <section id="vCharts" class="page" hidden>
       <h1>Charts</h1>
       <p class="lede">The last 14 days.</p>
@@ -223,6 +250,8 @@
 <script src="styles.js"></script>
 <script src="sites.js"></script>
 <script src="leads.js"></script>
+<script src="lib/thread.js"></script>
+<script src="/clients.js"></script>
 <script src="charts.js"></script>
 <script src="perf.js"></script>
 <script src="art.js"></script>

@@ -68,6 +68,12 @@ export default {
     if (hosted) return hosted;
     if (url.pathname === '/api/config') return json({ url: env.SUPABASE_URL || '', anonKey: env.SUPABASE_ANON_KEY || '' });
 
+    // a client's private page: the script reads the token from the address, nothing is filled in here
+    if (/^\/c\/[0-9a-f]{64}\/?$/.test(url.pathname)) {
+      const shell = await env.ASSETS.fetch(new URL('/portal', url));
+      return htmlPage(await shell.text());
+    }
+
     const page = await publicPage(url, env);
     if (page) return page;
 
