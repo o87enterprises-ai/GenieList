@@ -4,6 +4,8 @@
   "name": "genielist-app",
   "main": "worker/index.js",
   "compatibility_date": "2026-06-01",
+  "workers_dev": true, // the old address stays: printed links and the Stripe webhook use it
+  "routes": [{ "pattern": "genielist.truegle.info", "custom_domain": true }],
   "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": ["/api/*", "/t/*"] },
   "build": { "command": "node scripts/build.mjs" },
   // Hosting on an agent's own Cloudflare needs CF_CLIENT_ID and CF_SCOPES below (public) plus the secrets
