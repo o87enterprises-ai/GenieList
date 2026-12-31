@@ -53,8 +53,9 @@ async function start(request, env, origin) {
   const [existing] = await liveSubs(env, user.id);
   if (existing) {
     const sub = await stripe(env, 'GET', 'subscriptions/' + existing.provider_id);
+    const own = env.STRIPE_PORTAL_CONFIG && env.STRIPE_SECRET_KEY.includes('_live_'); // ours exists in live mode only
     const portal = await stripe(env, 'POST', 'billing_portal/sessions', {
-      customer: sub.customer, return_url: origin + '/', ...(env.STRIPE_PORTAL_CONFIG && { configuration: env.STRIPE_PORTAL_CONFIG }),
+      customer: sub.customer, return_url: origin + '/', ...(own && { configuration: env.STRIPE_PORTAL_CONFIG }),
     });
     return json({ url: portal.url });
   }
@@ -150,7 +151,12 @@ export async function billing(request, env) {
   const url = new URL(request.url);
   const post = request.method === 'POST';
   if (url.pathname === '/api/plans') return json(forSale(env));
-  if (post && url.pathname === '/api/billing') return start(request, env, url.origin);
+  if (post && url.pathname === '/api/billing') {
+    return start(request, env, url.origin).catch((e) => {
+      console.error(e);
+      return json({ error: 'That did not open. Please try again in a minute.' }, 502);
+    });
+  }
   if (post && url.pathname === '/api/stripe') {
     const body = await request.text();
     if (!env.STRIPE_WEBHOOK_SECRET || !env.STRIPE_SECRET_KEY || !env.SUPABASE_SERVICE_ROLE_KEY) return json({ error: 'not configured' }, 503);
