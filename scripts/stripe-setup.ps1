@@ -5,9 +5,9 @@ $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
 
 $mode = if ($Live) { 'live' } else { 'test' }
-$secure = Read-Host "Paste your Stripe $mode secret key (starts with sk_${mode}_), then press Enter" -AsSecureString
+$secure = Read-Host "Paste your Stripe $mode secret key (starts with sk_${mode}_ or rk_${mode}_), then press Enter" -AsSecureString
 $key = (New-Object Net.NetworkCredential('', $secure)).Password.Trim()
-if ($key -notlike "sk_${mode}_*") { throw "That is not a $mode secret key. Nothing was changed." }
+if ($key -notmatch "^[sr]k_${mode}_") { throw "That is not a $mode secret key. Nothing was changed." }
 
 $hookUrl = 'https://genielist-app.o87enterprises.workers.dev/api/stripe'
 $api = 'https://api.stripe.com/v1/webhook_endpoints'
