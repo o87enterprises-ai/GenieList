@@ -1,7 +1,8 @@
 // The chat agent's server half: keeps each person's AI keys (encrypted) and asks their provider which action fits what they
 // typed. It only proposes: nothing runs here. The key is never returned or logged, and the provider's own words about
 // errors are not passed on.
-// Secrets: AGENT_KEY_SECRET (32+ random characters), SUPABASE_SERVICE_ROLE_KEY.
+// Secrets: AGENT_KEY_SECRET (32+ random characters), SUPABASE_SERVICE_ROLE_KEY, and SHARED_AI_KEY: a Google Gemini key with
+// billing on, which answers for everyone who has no key of their own, inside the limits in 0014_shared_ai.sql.
 import { ACTIONS, AREAS, ID_KINDS, areaOf, checkArgs, toolsFor } from '../web/agent/actions.js';
 import { MODEL_SHAPE, PROVIDERS, customBase, detect, pickModel } from '../web/agent/providers.js';
 import { SECRET_REPLY, looksSecret, secretIn } from '../web/agent/safety.js';
@@ -27,6 +28,10 @@ const headers = (e) => ({
   // Anthropic's model list wants its own two headers
   ...(e.p === 'anthropic' && { 'x-api-key': e.k, 'anthropic-version': '2023-06-01' }),
 });
+// The shared key's model and its price in millionths of a dollar a token: change them together.
+const SHARED = { p: 'gemini', m: 'gemini-3.8-flash', input: 1.5, output: 7.5 };
+const RESERVE = { chat: 60_000, plan: 25_000, photos: 25_000 }; // about the most one request can cost
+const TOTAL = 50; // dollars every 30 days for everyone together, unless SHARED_AI_MONTHLY_USD says otherwise
 const MAX_BODY = 18_000_000;
 const MAX_IMAGE = 5_600_000; // about 4 MB of picture, the most Groq takes inline
 
@@ -118,6 +123,7 @@ export const UPGRADE = 'console.groq.com/settings/billing/plans';
 const limit = (retryAfter, detail, e) => {
   const day = /per day|\((RPD|TPD)\)/i.test(detail) || retryAfter > 600;
   const [n, unit] = retryAfter >= 3600 ? [Math.ceil(retryAfter / 3600), 'hour'] : retryAfter >= 60 ? [Math.ceil(retryAfter / 60), 'minute'] : [retryAfter, 'second'];
+  if (e.shared) return { kind: 'limit', retryAfter, text: `The assistant is busy. Try again in ${n} ${unit}${n === 1 ? '' : 's'}.` };
   if (e.p !== 'groq') {
     return { kind: 'limit', retryAfter, text: `${provider(e).name} is at its limit. Try again in ${n} ${unit}${n === 1 ? '' : 's'}, or add another provider's key to keep going.` };
   }
@@ -131,6 +137,7 @@ async function once(e, messages, tools, f) {
   try {
     // some settings are only understood by some providers
     const tuned = e.p === 'groq' ? { reasoning_effort: 'none', max_tokens: 1024, temperature: 0.2, ...(tools && { parallel_tool_calls: false }) }
+      : e.shared ? { reasoning_effort: 'low', max_tokens: 2048 } // its thinking counts towards the limit
       : e.p === 'openai' ? { max_completion_tokens: 2048 } : { max_tokens: 1024, temperature: 0.2 };
     const r = await f(at.base + '/chat/completions', {
       redirect: 'manual',
@@ -143,12 +150,18 @@ async function once(e, messages, tools, f) {
     after = Math.ceil(Number(r.headers.get('retry-after'))) || 60;
     body = await r.json().catch(() => null);
   } catch {
+    e.unsure = true; // it may still have been charged
     throw new Error(`${at.name} could not be reached.`); // the thrown message can quote the request headers
   }
   if (status === 401) throw new BadKey('rejected');
   if (status === 429) return { reply: limit(after, String(body?.error?.message ?? ''), e) };
   if (status === 413) return { reply: { kind: 'say', text: 'That was too much at once for the free allowance. Send a shorter message or fewer files.' } };
   if (status === 400 && body?.error?.code === 'tool_use_failed') return { reply: AGAIN };
+  if (status === 200) {
+    const { prompt_tokens: read, total_tokens: all } = body?.usage ?? {};
+    if (read >= 0 && all >= read) e.cost = (e.cost || 0) + Math.ceil(read * SHARED.input + (all - read) * SHARED.output);
+    else e.unsure = true;
+  }
   const message = body?.choices?.[0]?.message;
   if (status !== 200 || !message) {
     console.error(`${at.name} answered ${status} ${String(body?.error?.code ?? '')}`); // the status and code only, never its message
@@ -250,8 +263,32 @@ export async function propose({ keys, message, files, history, records, look }, 
 
 /* ---------------- reading a floor plan and photos ---------------- */
 const isPicture = (v) => typeof v === 'string' && v.length <= MAX_IMAGE && /^data:image\/(png|jpeg|webp);base64,/.test(v);
-const PLAN_ASK = 'This is a floor plan of a home. List each room and where its middle is, as percentages of the picture from the left (x) and top (y). Answer with JSON only: {"rooms":[{"name":"Kitchen","x":30,"y":40}]}';
-const photoAsk = (rooms, n) => `These are ${n} photos of one home, in order. For each, name the room it shows, using only these names: ${rooms.join(', ')}. Use "" if none fits or it is outdoors. Answer with JSON only: {"labels":[...]} with exactly ${n} entries.`;
+// The front of the building opens the tour; the other outside places are listed after the rooms.
+const FRONT = 'Front';
+const OUTSIDE = ['Patio', 'Balcony', 'Yard', 'Pool', 'Grounds'];
+const PLAN_ASK = `This is a floor plan of a home. List each room in the order a visitor would walk them, starting with the main living space. Give its name in Title Case, where its middle is as percentages of the picture from the left (x) and top (y), and its size exactly as printed on the plan, without inch marks, or "" if no size is printed. Never estimate a size. Answer with JSON only: {"rooms":[{"name":"Kitchen","x":30,"y":40,"size":"10'7 x 7'9"}]}`;
+const photoAsk = (rooms, n) => `These are ${n} photos of one home, in order. For each give:
+"room": the room it shows, using only these names: ${rooms.join(', ')}. For outside photos use ${FRONT} (the front of the building with its entrance) or ${OUTSIDE.join(', ')}. Use "" if you are not sure.
+"caption": 2 to 6 plain words for what can be seen, like "Kitchen counters and dishwasher". No praise and no guesses.
+"door": only for ${FRONT}, a box around the front entrance as percentages of the picture, like {"x":40,"y":30,"w":25,"h":40}.
+Answer with JSON only: {"photos":[{"room":"","caption":""}]} with exactly ${n} entries.`;
+
+/** A room size as the tour shows it, or '' for anything that does not read as one. */
+const roomSize = (v) => {
+  const s = flat(v, 40).replace(/["″“”]/g, '').replace(/[’′]/g, "'").replace(/×/g, 'x');
+  const ft = /^(\d{1,3})'\s*-?\s*(\d{1,2})?\s*x\s*(\d{1,3})'\s*-?\s*(\d{1,2})?$/i.exec(s);
+  if (ft) return Number(ft[2] || 0) < 12 && Number(ft[4] || 0) < 12 ? `${ft[1]}'${Number(ft[2] || 0)}" x ${ft[3]}'${Number(ft[4] || 0)}"` : '';
+  const m = /^(\d{1,2}(?:\.\d{1,2})?)\s*m?\s*x\s*(\d{1,2}(?:\.\d{1,2})?)\s*m$/i.exec(s);
+  return m ? `${m[1]} x ${m[2]} m` : '';
+};
+/** The entrance, grown to a box that is easy to tap, or null. */
+const doorBox = (d) => {
+  const [x, y, w, h] = ['x', 'y', 'w', 'h'].map((k) => Number(d?.[k]));
+  if (![x, y, w, h].every(Number.isFinite) || x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > 101 || y + h > 101) return null;
+  const W = Math.min(100, Math.max(24, w)), H = Math.min(100, Math.max(34, h));
+  const at = (mid, size) => Math.round(Math.min(100 - size, Math.max(0, mid - size / 2)));
+  return { x: at(x + w / 2, W), y: at(y + h / 2, H), w: Math.floor(W), h: Math.floor(H) };
+};
 
 export async function readPictures({ keys, plan, photos, rooms }, f = fetch) {
   const pictures = plan ? [plan] : photos;
@@ -260,11 +297,19 @@ export async function readPictures({ keys, plan, photos, rooms }, f = fetch) {
   if (got.reply) return got.reply;
   let data = {};
   try { data = JSON.parse(/\{[\s\S]*\}/.exec(String(got.message.content))[0]); } catch { /* nothing readable */ }
-  if (!plan) return { labels: photos.map((_, i) => (rooms.includes(data.labels?.[i]) ? data.labels[i] : '')) };
+  if (!plan) {
+    const known = [...rooms, FRONT, ...OUTSIDE];
+    const read = photos.map((_, i) => data.photos?.[i] ?? {});
+    return {
+      labels: read.map((p) => (known.includes(p.room) ? p.room : '')),
+      captions: read.map((p) => (typeof p.caption === 'string' ? flat(p.caption, 60) : '')),
+      doors: read.map((p) => (p.room === FRONT ? doorBox(p.door) : null)),
+    };
+  }
   const seen = {};
   const inside = (v) => Math.min(95, Math.max(5, Math.round(Number(v)) || 50));
   return {
-    rooms: (Array.isArray(data.rooms) ? data.rooms : []).map((r) => ({ name: flat(r?.name, 30), x: inside(r?.x), y: inside(r?.y) }))
+    rooms: (Array.isArray(data.rooms) ? data.rooms : []).map((r) => ({ name: flat(r?.name, 30), x: inside(r?.x), y: inside(r?.y), size: roomSize(r?.size) }))
       .filter((r) => r.name).slice(0, 16)
       // two bedrooms must still be told apart
       .map((r) => { seen[r.name] = (seen[r.name] || 0) + 1; return seen[r.name] > 1 ? { ...r, name: `${r.name} ${seen[r.name]}` } : r; }),
@@ -274,6 +319,16 @@ export async function readPictures({ keys, plan, photos, rooms }, f = fetch) {
 /* ---------------- routes ---------------- */
 const isFile = (f) => typeof f?.name === 'string' && typeof f.data === 'string'
   && (f.kind === 'text' || f.kind === 'name' || (f.kind === 'image' && f.data.length <= MAX_IMAGE && /^data:image\/(png|jpeg|webp);base64,/.test(f.data)));
+// What someone is told when the shared key's allowance is used up.
+const spent = (no) => {
+  const next = Date.parse(no.next_at);
+  const on = new Date(next).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const plan = no.plan[0].toUpperCase() + no.plan.slice(1);
+  const used = { chats: `all ${no.chats} assistant messages`, tours: no.tours === 1 ? 'your 1 automatic photo sort' : `all ${no.tours} automatic photo sorts`, ceiling: "this month's assistant allowance" }[no.why];
+  return { kind: 'limit', spent: true, retryAfter: Math.max(3600, Math.ceil((next - Date.now()) / 1000)),
+    text: used ? `You've used ${used} on the ${plan} plan. More from ${on}${no.plan === 'platinum' ? '' : ', or upgrade in Settings'}. Everything still works by hand.`
+      : 'The assistant is resting. Everything still works by hand.' };
+};
 const LOOK_FIELDS = ['colors', 'fonts', 'mood'];
 const readLook = async (env, f, id) => (await db(env, f, `agent_looks?user_id=eq.${encodeURIComponent(id)}&select=look`))[0]?.look ?? {};
 const lookLine = (look) => LOOK_FIELDS.filter((k) => look[k]).map((k) => `${k}: ${flat(look[k], 200)}`).join('; ');
@@ -293,9 +348,40 @@ async function route(request, env, f, path, user) {
     return row ? open(env.AGENT_KEY_SECRET, user.id, row.groq_key).then(readEntries, () => []) : [];
   };
 
+  const shared = Boolean(env.SHARED_AI_KEY);
+  // Their own keys first. With none that work, the shared key, once its cost is set aside.
+  const answer = async (kind, work) => {
+    const own = await storedKeys();
+    if (own.length) {
+      try { return json(await work(own)); } catch (e) { if (!(e instanceof BadKey)) throw e; }
+    }
+    if (!shared) return json({ needKey: true }, 409);
+    const total = Math.round((Number(env.SHARED_AI_MONTHLY_USD) || TOTAL) * 1e6);
+    const ok = await db(env, f, 'rpc/use_ai', { method: 'POST', headers: { prefer: 'return=representation' }, body: JSON.stringify({ p_user: user.id, p_kind: kind, p_reserve: RESERVE[kind], p_total: total }) });
+    if (!ok.allowed) {
+      if (ok.why === 'total') console.error('the shared AI key reached its total for the month');
+      return json(spent(ok));
+    }
+    const e = { ...SHARED, k: env.SHARED_AI_KEY, shared: true };
+    try { return json(await work([e])); }
+    catch (err) {
+      if (!(err instanceof BadKey)) throw err;
+      console.error('the shared AI key was refused');
+      return json({ error: 'The assistant is resting. Try again later.' }, 503);
+    } finally {
+      // corrected to what was charged; when that is not known, the full amount stays set aside
+      if (!e.unsure) {
+        await db(env, f, `ai_usage?id=eq.${Number(ok.id)}`, e.cost ? { method: 'PATCH', body: JSON.stringify({ cost: e.cost }) } : { method: 'DELETE' })
+          .catch(() => console.error('an AI cost was not corrected'));
+      }
+    }
+  };
+  // `has`: the assistant can answer; `count`: how many keys of their own they have
+  const keyState = (count) => ({ has: shared || count > 0, count, ...(shared && { shared }) });
+
   if (path === 'key') {
-    if (method === 'GET') { const count = (await storedKeys()).length; return json({ on: true, has: count > 0, count }); }
-    if (method === 'DELETE') { await db(env, f, `agent_keys?${mine}`, { method: 'DELETE' }); return json({ has: false }); }
+    if (method === 'GET') return json({ on: true, ...keyState((await storedKeys()).length) });
+    if (method === 'DELETE') { await db(env, f, `agent_keys?${mine}`, { method: 'DELETE' }); return json(keyState(0)); }
     if (method === 'POST') {
       // new keys are added to the saved ones; nothing is saved unless every one of them works
       const given = splitKeys(typeof body.key === 'string' ? body.key : '');
@@ -325,7 +411,7 @@ async function route(request, env, f, path, user) {
       added.forEach((e, i) => { if (e.p !== 'groq') e.m = tests[i].model; });
       const all = [...saved.filter((s) => !added.some((e) => e.k === s.k)), ...added];
       await upsert(env, f, 'agent_keys', { user_id: user.id, groq_key: await seal(env.AGENT_KEY_SECRET, user.id, writeEntries(all)), updated_at: new Date().toISOString() });
-      return json({ has: true, count: all.length });
+      return json(keyState(all.length));
     }
   }
 
@@ -355,14 +441,7 @@ async function route(request, env, f, path, user) {
     const rooms = (Array.isArray(body.rooms) ? body.rooms : []).map((r) => flat(r, 30)).filter(Boolean).slice(0, 16);
     const plan = body.plan;
     if (plan ? !isPicture(plan) : !(photos.length && photos.length <= 5 && photos.every(isPicture) && rooms.length)) return json({ error: 'Those pictures could not be read.' }, 400);
-    const keys = await storedKeys();
-    if (!keys.length) return json({ needKey: true }, 409);
-    try {
-      return json(await readPictures({ keys, plan, photos, rooms }, f));
-    } catch (e) {
-      if (e instanceof BadKey) return json({ needKey: true }, 409);
-      throw e;
-    }
+    return answer(plan ? 'plan' : 'photos', (keys) => readPictures({ keys, plan, photos, rooms }, f));
   }
 
   if (path === 'chat' && method === 'POST') {
@@ -373,15 +452,8 @@ async function route(request, env, f, path, user) {
     if (!message && !files.length) return json({ error: 'Type what you want done.' }, 400);
     // refused before anything is read or sent on
     if (secretIn(message, files)) return json({ error: SECRET_REPLY }, 400);
-    const keys = await storedKeys();
-    if (!keys.length) return json({ needKey: true }, 409);
-    try {
-      const look = lookLine(await readLook(env, f, user.id).catch(() => ({})));
-      return json(await propose({ keys, message, files, history, records: cleanRecords(body.records), look }, f));
-    } catch (e) {
-      if (e instanceof BadKey) return json({ needKey: true }, 409);
-      throw e;
-    }
+    const look = lookLine(await readLook(env, f, user.id).catch(() => ({})));
+    return answer('chat', (keys) => propose({ keys, message, files, history, records: cleanRecords(body.records), look }, f));
   }
   return json({ error: 'Not found.' }, 404);
 }

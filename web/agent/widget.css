@@ -37,6 +37,8 @@
 .gla-guide form{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
 .gla-guide select option{color:#111}
 .gla-small{font-size:12px;opacity:.7}
+.gla-more summary{cursor:pointer;opacity:.8;padding:6px 0}
+.gla-more>:not(summary){margin:8px 0 0}
 /* room to scroll past the bubble */
 body:has(.gla:not([hidden])) main{padding-bottom:88px}
 @media (max-width:620px){

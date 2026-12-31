@@ -92,7 +92,7 @@
   }
 
   function view(name) {
-    ['vAuth', 'vHome', 'vTours', 'vNew', 'vSite', 'vLook', 'vSiteForm', 'vLeads', 'vClients', 'vCharts', 'vPerf', 'vAds', 'vPost', 'vMail', 'vSettings'].forEach(function (v) { $(v).hidden = v !== name; });
+    ['vAuth', 'vPass', 'vHome', 'vTours', 'vNew', 'vSite', 'vLook', 'vSiteForm', 'vLeads', 'vClients', 'vCharts', 'vPerf', 'vAds', 'vPost', 'vMail', 'vSettings'].forEach(function (v) { $(v).hidden = v !== name; });
     if (name === 'vSettings' && window.GLBilling) GLBilling($('plans'));
     var u = GL.user(); $('who').textContent = (u && u.email) || '';
     $('meBtn').hidden = !u; $('meBtn').textContent = u ? u.email.slice(0, 2).toUpperCase() : '';
@@ -104,7 +104,17 @@
     say(e.message, true);
   }
 
-  var home = function () { if (GL.user()) view('vHome'); else view('vAuth'); };
+  // Until a tour is live, home says what to do first.
+  var home = function () {
+    if (!GL.user()) return view('vAuth');
+    view('vHome');
+    return myTours().then(function (v) {
+      var draft = v.items.filter(function (t) { return t.draft; })[0];
+      $('first').hidden = !!v.offline || v.items.some(function (t) { return t.live; });
+      $('firstGo').textContent = draft ? 'Finish my tour' : 'Make my first tour';
+      $('firstGo').onclick = function () { if (draft) location.href = '/editor/?tour=' + draft.id; else newTour(); };
+    }, function () { /* the tiles still work */ });
+  };
   // Published tours come from the account; unpublished work comes from this device, and shows even if the server is unreachable.
   function myTours() {
     var offline = null;
@@ -206,21 +216,44 @@
 
   // Only the floor plan and photos are asked for. The database wants a unique "address" per tour, so one is made up
   // and marked `auto`, which keeps it off the tour page.
+  // The drawing without the empty paper and small print around it.
+  function around(model, rooms) {
+    var x0 = 100, y0 = 100, x1 = 0, y1 = 0;
+    var add = function (x, y, w, h) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + w); y1 = Math.max(y1, y + h); };
+    model.walls.concat(model.floor).forEach(function (r) { add(r[0], r[1], r[2], r[3]); });
+    rooms.forEach(function (r) { if (r.plan) add(r.plan.x, r.plan.y, 0, 0); });
+    x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2);
+    return { x: x0, y: y0, w: Math.min(100, x1 + 2) - x0, h: Math.min(100, y1 + 2) - y0 };
+  }
+
   function starter(urls, model, extra) {
+    var front;
     var rooms = [['living', 'Living room', 35, 35], ['kitchen', 'Kitchen', 65, 35], ['bedroom', 'Primary bedroom', 35, 65], ['bath', 'Bathroom', 65, 65]]
       .map(function (r) { return { id: r[0], name: r[1], size: '', plan: { x: r[2], y: r[3] }, photos: [] }; });
     // what the assistant read off the floor plan and photos replaces the starter rooms
     var loose = urls.photos.map(function (s) { return { src: s }; });
     if (extra && extra.rooms.length) {
-      rooms = extra.rooms.map(function (r, i) { return { id: 'room-' + (i + 1), name: r.name, size: '', plan: { x: r.x, y: r.y }, photos: [] }; });
+      rooms = extra.rooms.map(function (r, i) { return { id: 'room-' + (i + 1), name: r.name, size: r.size || '', plan: { x: r.x, y: r.y }, photos: [] }; });
+      loose.forEach(function (p, i) { if (extra.captions[i]) p.caption = extra.captions[i]; });
+      // the front of the home opens the tour: the widest view, where the door takes up least of the photo
+      var fronts = extra.labels.map(function (l, i) { return l === 'Front' ? i : -1; }).filter(function (i) { return i >= 0; });
+      var area = function (i) { var d = extra.doors[i]; return d ? d.w * d.h : 1e4; };
+      front = fronts.sort(function (a, b) { return area(a) - area(b) || a - b; })[0];
+      var known = rooms.slice();
       loose = loose.filter(function (p, i) {
-        var room = rooms.filter(function (r) { return r.name === extra.labels[i]; })[0];
-        if (room) room.photos.push(p);
-        return !room;
+        if (i === front) return false;
+        var label = extra.labels[i] === 'Front' ? 'Grounds' : extra.labels[i];
+        if (!label) return true;
+        var room = known.filter(function (r) { return r.name === label; })[0];
+        // outside places are not on the plan; they are listed after the rooms
+        if (!room) { room = { id: 'room-' + (known.length + 1), name: label, size: '', plan: null, photos: [] }; known.push(room); }
+        room.photos.push(p);
+        return false;
       });
+      rooms = known;
     }
     var plan = { image: urls.plan };
-    if (model) plan.model = model;
+    if (model) { plan.model = model; plan.crop = around(model, rooms); }
     var listing = {
       schemaVersion: 2,
       property: { address: 'Tour ' + crypto.randomUUID().slice(0, 8), auto: true },
@@ -232,7 +265,22 @@
       { id: 'rooms-start', type: 'rooms-start', step: 'plan', text: 'Rename these starter rooms, add any that are missing, and drag each dot into place.' },
       { id: 'photos-start', type: 'photos-start', step: 'photos', text: 'Move each photo from "Not used" into its room.' },
     ];
-    if (extra && extra.facts.address) listing.property = Object.assign({}, extra.facts);
+    if (extra) {
+      Object.assign(listing.property, extra.facts);
+      if (extra.facts.address) delete listing.property.auto;
+      // the agent on their web pages is the agent on the tour, unless they said otherwise
+      var me = {}; try { me = JSON.parse(localStorage.getItem('gl_demo_agent')) || {}; } catch (e) { /* none saved */ }
+      var agent = { title: 'Real Estate Agent' };
+      ['name', 'brokerage', 'phone'].forEach(function (k) { if (extra.agent[k] || me[k]) agent[k] = extra.agent[k] || me[k]; });
+      if (agent.name) listing.agent = agent;
+      var no = (/(?:#|\b(?:unit|apt)\.?)\s*([\w-]+)\s*$/i.exec(extra.facts.address || '') || [])[1];
+      listing.units.home.name = (extra.facts.type || 'Home') + (no ? ' #' + no : '');
+      if (front !== undefined) {
+        listing.building = { image: urls.photos[front], alt: 'Front of ' + (extra.facts.address || 'the home'),
+          zones: [{ unit: 'home', label: no ? 'Unit #' + no : 'Home', rect: extra.doors[front] || { x: 32, y: 30, w: 36, h: 44 } }] };
+        items.push({ id: 'zone-guess:', type: 'zone-guess', step: 'building', text: 'Check the box sits on the front door.' });
+      }
+    }
     if (extra && extra.rooms.length) {
       items[0].text = 'Check the rooms read from your floor plan, and drag any dot that is off.';
       items[1].text = 'Check each photo is in the right room.';
@@ -240,10 +288,31 @@
     return { listing: listing, unassigned: loose, items: items, resolved: [] };
   }
 
+  // the assistant's server, as the chat calls it
+  function agentApi(path, method, body) {
+    return GL.token().then(function (t) {
+      return fetch('/api/agent/' + path, { method: method || 'GET', headers: Object.assign({ authorization: 'Bearer ' + t }, body && { 'content-type': 'application/json' }), body: body && JSON.stringify(body) });
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'The assistant could not be reached.'); return d; }); });
+  }
+  // { on, has, shared, count }: whether there is an assistant, whether it can answer, on GenieList's key, and their own keys
+  var helper = function () { return GL.demo ? Promise.resolve({}) : agentApi('key').catch(function () { return {}; }); };
+  var FACTS = ['address', 'city', 'state', 'zip', 'price', 'beds', 'baths', 'sqft', 'type', 'blurb'], ME = ['name', 'phone', 'brokerage'];
   function createTour(f) {
     var go = $('newGo'); go.disabled = true;
-    makeTour(f.plan.files[0], [].slice.call(f.photos.files))
-      .then(function (rec) { location.href = '/editor/?tour=' + rec.id; })
+    var plan = f.plan.files[0], photos = [].slice.call(f.photos.files), args = {};
+    FACTS.concat(ME).forEach(function (k) { var v = f[k].value.trim(); if (v) args[k] = k === 'state' ? v.toUpperCase() : v; });
+    helper().then(function (h) {
+      if (!h.has) {
+        var facts = {}, agent = {};
+        FACTS.forEach(function (k) { if (args[k]) facts[k] = f[k].type === 'number' ? Number(args[k]) : args[k]; });
+        ME.forEach(function (k) { if (args[k]) agent[k] = args[k]; });
+        return makeTour(plan, photos, { facts: facts, agent: agent, rooms: [], labels: [], captions: [], doors: [] }).then(function (rec) { return '/editor/?tour=' + rec.id; });
+      }
+      say('Reading your plan and sorting ' + photos.length + ' photos. This can take a few minutes. Keep this page open.');
+      return import('/agent/execute.js').then(function (m) { return m.execute('make_tour', Object.assign(args, { plan: plan.name }), window, agentApi, [plan].concat(photos)); })
+        .then(function (out) { if (out.failed) throw new Error(out.text); return out.leave; });
+    })
+      .then(function (to) { location.href = to; })
       .catch(function (e) { go.disabled = false; fail(e); });
   }
   // a draft from a floor plan and photos, for the New tour screens and the assistant
@@ -280,25 +349,49 @@
     steps.forEach(function (_, k) { $('dots').appendChild(el('i', '', k <= i ? 'on' : '')); });
     $('newGo').textContent = i === steps.length - 1 ? 'Make my tour' : 'Next';
     var first = steps[i].querySelector('input:not([type=file])'); if (first) first.focus();
+    if (i === steps.length - 1) {
+      var me = {}; try { me = JSON.parse(localStorage.getItem('gl_demo_agent')) || {}; } catch (e) { /* none saved */ }
+      ME.forEach(function (k) { var box = $('newForm')[k]; if (!box.value && me[k]) box.value = me[k]; });
+      helper().then(function (h) { $('sortHelp').hidden = !h.on || h.has; $('sortNote').hidden = !h.shared || h.count > 0; });
+    }
   }
 
   // what the Site tile (sites.js) shares with this file
   window.GLApp = { el: el, say: say, view: view, home: home, toCanvas: toCanvas, jpeg: jpeg, open: open_, tours: myTours, removeDraft: removeDraft, makeTour: makeTour };
 
   /* ---------------- wiring ---------------- */
-  $('authSwap').onclick = function () {
-    signingUp = !signingUp; say('');
-    $('authTitle').textContent = $('authGo').textContent = signingUp ? 'Create account' : 'Sign in';
-    this.textContent = signingUp ? 'Already have an account? Sign in' : 'New here? Create an account';
-    $('authForm').password.autocomplete = signingUp ? 'new-password' : 'current-password';
+  function auth(creating) {
+    signingUp = creating;
+    $('authHi').textContent = creating ? 'Hi! Let’s make your first tour.' : 'Hi! Sign in to start.';
+    $('authTitle').textContent = $('authGo').textContent = creating ? 'Create account' : 'Sign in';
+    $('authSwap').textContent = creating ? 'Already have an account? Sign in' : 'New here? Create an account';
+    $('authHint').hidden = !creating; $('authForgot').hidden = creating;
+    $('authForm').password.autocomplete = creating ? 'new-password' : 'current-password';
+  }
+  // someone who has never signed in on this device most likely needs an account
+  auth(!GL.user() && !localStorage.getItem('gl_known'));
+  $('authSwap').onclick = function () { say(''); auth(!signingUp); };
+  $('authForgot').onclick = function () {
+    var email = $('authForm').email;
+    if (!email.value || !email.checkValidity()) { say('Type your email first, then press “Forgot password?”.', true); return email.focus(); }
+    GL.forgot(email.value).then(function () { say('Check your email. Open the link we sent to ' + email.value + ' to choose a new password.'); }, function (e) { say(e.message, true); });
+  };
+  $('passForm').onsubmit = function (e) {
+    e.preventDefault(); say(''); $('passGo').disabled = true;
+    GL.setPassword(e.target.password.value).then(function () { localStorage.setItem('gl_known', '1'); e.target.reset(); say('Password saved. You are signed in.'); return home(); })
+      .catch(fail).finally(function () { $('passGo').disabled = false; });
   };
   $('authForm').onsubmit = function (e) {
     e.preventDefault(); say('');
     var f = e.target; $('authGo').disabled = true;
     (signingUp ? GL.signUp : GL.signIn)(f.email.value, f.password.value).then(function () {
+      localStorage.setItem('gl_known', '1');
       if (GL.user()) return home();
-      say('Almost there: open the link we emailed to ' + f.email.value + ' to finish.');
-    }).catch(function (err) { say(err.message, true); }).finally(function () { $('authGo').disabled = false; });
+      auth(false);
+      say('One more step. Open the email we sent to ' + f.email.value + ' and press the link in it. No email? Check your spam folder.');
+    }).catch(function (err) {
+      say(/invalid login/i.test(err.message) ? 'That email and password do not match. Try again, or press “Forgot password?”.' : /already registered/i.test(err.message) ? 'You already have an account. Press “Already have an account? Sign in”.' : err.message, true);
+    }).finally(function () { $('authGo').disabled = false; });
   };
   $('homeBtn').onclick = function () { say(''); home(); };
   $('themeBtn').onclick = function () { say('Theme: ' + GLTheme.next()); };
@@ -314,9 +407,18 @@
     var hit = TILES.slice(1).concat(TILES[0]).filter(function (t) { return t[2].test(q); })[0];
     if (hit) open_(hit[0]); else say('Try "tour", "site", "leads", "clients", "ads", "post", "mail", "charts", "performance", or "walkthrough".');
   };
-  $('newBtn').onclick = function () {
+  function newTour() {
     say(''); $('newGo').disabled = false; $('newForm').reset();
     view('vNew'); step(0);
+  }
+  $('newBtn').onclick = newTour;
+  // the assistant's own key steps, opened from here; the hint goes once a key is saved
+  $('sortKey').onclick = function () {
+    var open = document.querySelector('.gla-bubble'); if (open) open.click();
+    var wait = setInterval(function () {
+      if ($('vNew').hidden) return clearInterval(wait);
+      helper().then(function (h) { if (!h.has) return; clearInterval(wait); $('sortHelp').hidden = true; say('The assistant is ready. Press Make my tour.'); });
+    }, 4000);
   };
   $('restoreFile').onchange = function () { if (this.files[0]) restoreBackup(this.files[0]); this.value = ''; };
   $('backStep').onclick = function () { say(''); if (at) step(at - 1); else home_tours(); };
@@ -328,7 +430,7 @@
     createTour(e.target);
   };
 
-  GL.fromLink().catch(function (e) { say(e.message, true); }).then(home).then(function () {
+  GL.fromLink().catch(function (e) { say(e.message, true); }).then(function (choosing) { if (choosing) view('vPass'); else return home(); }).then(function () {
     if (location.search === '?billing=success') say('Thank you. Your plan will be active in a moment.');
     // back from Cloudflare: show the Site screen once every script has loaded
     var cf = /^\?cf=(connected|failed|many)$/.exec(location.search);

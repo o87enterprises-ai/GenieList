@@ -37,7 +37,7 @@ the project's Authentication > URL Configuration > Site URL to the Worker addres
 
 ## The assistant
 
-A chat bubble on every app page (`web/agent/`, `worker/agent.js`) that runs on each person's own free Groq key. It
+A chat bubble on every app page (`web/agent/`, `worker/agent.js`) that runs on GenieList's shared AI key, or a person's own. It
 proposes an action; the person approves it; the browser runs it through the same code the buttons use, so plan limits
 apply. Every change the app can make needs an action or a written exclusion in `web/agent/actions.js`
 (`npm run test:agent` fails otherwise). It stays hidden until it is switched on:
@@ -45,6 +45,12 @@ apply. Every change the app can make needs an action or a written exclusion in `
 1. apply `db/migrations/0007_agent.sql`
 2. `wrangler secret put AGENT_KEY_SECRET` (32 or more random characters; changing it makes everyone re-enter their key)
 3. `wrangler secret put SUPABASE_SERVICE_ROLE_KEY` (billing uses the same one)
+4. for the shared key, so nobody needs one of their own: apply `db/migrations/0014_shared_ai.sql`, then
+   `wrangler secret put SHARED_AI_KEY` with a Google Gemini key **with billing on** (free use may train Google's models).
+   Without it, each person adds their own key. Once it is on, change the two "own AI key" lines in `epk/index.html`.
+
+Each plan's messages, photo sorts and dollar ceiling are in `0014_shared_ai.sql`. Everyone together stops at $50 every
+30 days; set the `SHARED_AI_MONTHLY_USD` variable to change it. Real costs are in the `ai_usage` table, in millionths of a dollar.
 
 ## Demo
 

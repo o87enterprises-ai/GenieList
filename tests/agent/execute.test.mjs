@@ -136,7 +136,7 @@ const tourPage = () => {
   w.GLApp.makeTour = async (plan, photos, extra) => { w.made = { plan: plan.name, photos: photos.map((f) => f.name), extra }; return { id: 'new1' }; };
   return w;
 };
-const reader = async (path, method, body) => (body.plan ? { rooms: [{ name: 'Kitchen', x: 30, y: 40 }] } : { labels: body.photos.map(() => 'Kitchen') });
+const reader = async (path, method, body) => (body.plan ? { rooms: [{ name: 'Kitchen', x: 30, y: 40 }] } : { labels: body.photos.map(() => 'Kitchen'), captions: body.photos.map(() => 'Kitchen counters'), doors: body.photos.map(() => null) });
 const attached = [photo('front.jpg'), photo('floor-plan.jpg'), photo('k.jpg')];
 
 test('a draft tour is built with the rooms read and the photos placed', async () => {
@@ -146,6 +146,24 @@ test('a draft tour is built with the rooms read and the photos placed', async ()
   assert.deepEqual(w.made.extra.labels, ['Kitchen', 'Kitchen']);
   assert.deepEqual(w.made.extra.facts, { address: '12 Oak St', price: 149900 });
   assert.equal(out.leave, '/editor/?tour=new1');
+  assert.match(out.text, /Still to add: .*description, front photo/);
+});
+
+test('everything the sample tour shows is passed on', async () => {
+  const w = tourPage();
+  await execute('make_tour', { address: '12 Oak St #2', type: 'Condo', built: '1967', hoa: '453', blurb: 'One level.', features: 'Patio; Carport ;', name: 'Ann Lee', brokerage: 'Oak Realty', phone: '555-0100' }, w, reader, attached);
+  const { facts, agent, captions } = w.made.extra;
+  assert.deepEqual(facts, { address: '12 Oak St #2', type: 'Condo', blurb: 'One level.', built: 1967, hoa: 453, features: ['Patio', 'Carport'] });
+  assert.deepEqual(agent, { name: 'Ann Lee', brokerage: 'Oak Realty', phone: '555-0100' });
+  assert.deepEqual(captions, ['Kitchen counters', 'Kitchen counters']);
+});
+
+test('one failed request does not lose the photos', async () => {
+  const { readHome } = await import('../../web/agent/tour.js');
+  let n = 0;
+  const flaky = async (...a) => { if (++n === 2) throw new Error('hiccup'); return reader(...a); };
+  const got = await readHome(tourPage(), flaky, attached[1], [attached[0]], async () => {});
+  assert.deepEqual([got.labels, got.why], [['Kitchen'], '']);
 });
 
 test('the tour is still made when the pictures cannot be read', async () => {

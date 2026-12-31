@@ -42,13 +42,20 @@ window.GL = (function () {
   // The link in the confirmation email comes back here with the session in the #fragment.
   function fromLink() {
     var h = new URLSearchParams(location.hash.slice(1));
+    if (h.get('error_description')) {
+      history.replaceState(null, '', location.pathname + location.search);
+      return Promise.reject(new Error('That link has expired or was already used. Type your email and press “Forgot password?” for a new one.'));
+    }
     if (!h.get('access_token')) return Promise.resolve();
+    // an invitation or a reset is for choosing a password; it replaces whoever was signed in, because they asked for it by email
+    var choosing = /^(recovery|invite)$/.test(h.get('type') || '');
     // someone already signed in stays who they are: a link must not swap the account under them
-    if (read()) { history.replaceState(null, '', location.pathname + location.search); return Promise.resolve(); }
+    if (read() && !choosing) { history.replaceState(null, '', location.pathname + location.search); return Promise.resolve(); }
     var t = h.get('access_token');
     history.replaceState(null, '', location.pathname + location.search);
     return call('/auth/v1/user', {}, t).then(function (user) {
       keep({ access_token: t, refresh_token: h.get('refresh_token'), expires_in: Number(h.get('expires_in')), user: user });
+      return choosing;
     });
   }
 
@@ -102,6 +109,8 @@ window.GL = (function () {
     user: function () { var s = read(); return s && s.user; },
     signIn: function (email, password) { return call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: password } }).then(keep); },
     signUp: function (email, password) { return call('/auth/v1/signup', { method: 'POST', body: { email: email, password: password } }).then(keep); },
+    forgot: function (email) { return call('/auth/v1/recover?redirect_to=' + encodeURIComponent(location.origin + '/'), { method: 'POST', body: { email: email } }); },
+    setPassword: function (password) { return authed('/auth/v1/user', { method: 'PUT', body: { password: password } }); },
     signOut: function () { write(null); },
     rest: function (path, opts) { return authed('/rest/v1/' + path, opts); },
     rpc: function (fn, args) { return authed('/rest/v1/rpc/' + fn, { method: 'POST', body: args || {} }); },

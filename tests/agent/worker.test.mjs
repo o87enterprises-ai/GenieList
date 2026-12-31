@@ -228,15 +228,33 @@ const reads = async (groq, body) => {
 test('rooms are read off the floor plan and kept inside it', async () => {
   const content = 'Here: {"rooms":[{"name":"Kitchen","x":30,"y":40},{"name":"Kitchen","x":900,"y":-5},{"name":"","x":1,"y":1}]}';
   const { w, got } = await reads([{ content }], { plan: picture });
-  assert.deepEqual(got.body.rooms, [{ name: 'Kitchen', x: 30, y: 40 }, { name: 'Kitchen 2', x: 95, y: 5 }]);
+  assert.deepEqual(got.body.rooms, [{ name: 'Kitchen', x: 30, y: 40, size: '' }, { name: 'Kitchen 2', x: 95, y: 5, size: '' }]);
   assert.equal(w.sent[0].body.tools, undefined);
   assert.equal(w.sent[0].body.parallel_tool_calls, undefined);
 });
 
-test('each photo is matched to one of those rooms, or to none', async () => {
-  const content = '{"labels":["Kitchen","Garage",""]}';
+test('a room size is kept only when it reads as one', async () => {
+  const sizes = ["10'7 x 7'9", '10′7″ × 7′9″', "12' x 9'", '3.2 x 4.1 m', 'large', "10'19 x 7'9", 42];
+  const { got } = await reads([{ content: JSON.stringify({ rooms: sizes.map((size, i) => ({ name: 'R' + i, x: 50, y: 50, size })) }) }], { plan: picture });
+  assert.deepEqual(got.body.rooms.map((r) => r.size), [`10'7" x 7'9"`, `10'7" x 7'9"`, `12'0" x 9'0"`, '3.2 x 4.1 m', '', '', '']);
+});
+
+test('each photo is matched to a room or an outside place, or to none', async () => {
+  const content = JSON.stringify({ photos: [{ room: 'Kitchen', caption: 'Kitchen counters' }, { room: 'Garage' }, { room: 'Patio', caption: 7 }] });
   const { got } = await reads([{ content }], { photos: [picture, picture, picture], rooms: ['Kitchen'] });
-  assert.deepEqual(got.body.labels, ['Kitchen', '', '']);
+  assert.deepEqual(got.body, { labels: ['Kitchen', '', 'Patio'], captions: ['Kitchen counters', '', ''], doors: [null, null, null] });
+});
+
+test('the front door is a box that can be tapped, inside the photo', async () => {
+  const door = async (d) => (await reads([{ content: JSON.stringify({ photos: [{ room: 'Front', door: d }] }) }], { photos: [picture], rooms: ['Kitchen'] })).got.body.doors[0];
+  assert.deepEqual(await door({ x: 50, y: 50, w: 4, h: 10 }), { x: 40, y: 38, w: 24, h: 34 });
+  assert.deepEqual(await door({ x: 97, y: 90, w: 3, h: 10 }), { x: 76, y: 66, w: 24, h: 34 });
+  for (const bad of [null, { x: 'a' }, { x: 90, y: 5, w: 40, h: 10 }]) assert.equal(await door(bad), null);
+});
+
+test('an unreadable answer leaves the photos for the person to sort', async () => {
+  const { got } = await reads([{ content: 'I cannot help with that' }], { photos: [picture], rooms: ['Kitchen'] });
+  assert.deepEqual(got.body, { labels: [''], captions: [''], doors: [null] });
 });
 
 test('only pictures are sent on, five at most', async () => {
@@ -262,4 +280,81 @@ test('the model is told the card is the go-ahead, and markdown stars are not sho
   const { w, out } = await chat([{ content: 'Which **size** do you want?' }], 'Make me an ad');
   assert.match(w.sent[0].body.messages[0].content, /never ask whether to go ahead/i);
   assert.equal(out.text, 'Which size do you want?');
+});
+
+/* ---------------- the shared key ---------------- */
+function sharedWorld({ replies = [], decision = { allowed: true, id: 7 }, own, extra = {} } = {}) {
+  const seen = { asked: [], reserved: [], settled: [] };
+  const f = async (url, init = {}) => {
+    const u = new URL(url);
+    if (u.pathname === '/auth/v1/user') return Response.json({ id: 'user-a' });
+    if (u.pathname.endsWith('/rpc/use_ai')) { seen.reserved.push(JSON.parse(init.body)); return Response.json(decision); }
+    if (u.pathname.endsWith('/ai_usage')) { seen.settled.push([u.searchParams.get('id'), init.method, init.body && JSON.parse(init.body)]); return new Response(null, { status: 204 }); }
+    if (u.pathname.endsWith('/agent_keys')) return Response.json(own ? [{ groq_key: await seal(env.AGENT_KEY_SECRET, 'user-a', own) }] : []);
+    if (u.hostname === 'db.test') return Response.json([]);
+    seen.asked.push({ host: u.hostname, auth: init.headers.authorization, body: JSON.parse(init.body) });
+    const next = replies.shift();
+    if (next instanceof Error) throw next;
+    return next instanceof Response ? next : Response.json(next);
+  };
+  const call = async (path, method, body) => {
+    const r = await agent(new Request('https://app.test/api/agent/' + path, { method, headers: { authorization: 'Bearer user-a' }, body: body && JSON.stringify(body) }), { ...env, SHARED_AI_KEY: 'house-key-secret', ...extra }, f);
+    return { status: r.status, body: await r.json() };
+  };
+  return { seen, call };
+}
+const answered = (message, usage = { prompt_tokens: 1000, completion_tokens: 100, total_tokens: 1300 }) => ({ choices: [{ message }], usage });
+const ask = { message: 'show my leads' };
+
+test('shared key: works with no key of their own, and the true cost is recorded', async () => {
+  const w = sharedWorld({ replies: [answered({ content: 'Hello.' })] });
+  assert.deepEqual((await w.call('key', 'GET')).body, { on: true, has: true, count: 0, shared: true });
+  const r = await w.call('chat', 'POST', ask);
+  assert.equal(r.body.text, 'Hello.');
+  assert.ok(!JSON.stringify(r).includes('house-key-secret'));
+  assert.equal(w.seen.asked[0].host, 'generativelanguage.googleapis.com');
+  assert.equal(w.seen.asked[0].auth, 'Bearer house-key-secret');
+  assert.deepEqual([w.seen.reserved[0].p_user, w.seen.reserved[0].p_kind, w.seen.reserved[0].p_total], ['user-a', 'chat', 50_000_000]);
+  assert.deepEqual(w.seen.settled, [['eq.7', 'PATCH', { cost: 1000 * 1.5 + 300 * 7.5 }]]); // thinking is charged too
+});
+
+test('shared key: past the allowance nothing is asked, and the message says what to do', async () => {
+  const w = sharedWorld({ decision: { allowed: false, why: 'chats', plan: 'free', chats: 15, tours: 1, next_at: '2027-02-03T00:00:00Z' } });
+  const sort = sharedWorld({ decision: { allowed: false, why: 'tours', plan: 'free', chats: 15, tours: 1, next_at: '2027-02-03T00:00:00Z' } });
+  assert.match((await sort.call('tour', 'POST', { plan: 'data:image/jpeg;base64,AAAA' })).body.text, /used your 1 automatic photo sort on the Free plan/);
+  const { body } = await w.call('chat', 'POST', ask);
+  assert.deepEqual([body.kind, body.spent, w.seen.asked.length, w.seen.settled.length], ['limit', true, 0, 0]);
+  assert.match(body.text, /all 15 assistant messages on the Free plan\. More from February 3, or upgrade/);
+  const all = sharedWorld({ decision: { allowed: false, why: 'total', plan: 'pro', chats: 1, tours: 1, next_at: '2027-02-03T00:00:00Z' }, extra: { SHARED_AI_MONTHLY_USD: '5' } });
+  assert.match((await all.call('chat', 'POST', ask)).body.text, /resting/);
+  assert.equal(all.seen.reserved[0].p_total, 5_000_000);
+});
+
+test('shared key: a failure that cost nothing is given back, an unknown one is not', async () => {
+  const busy = sharedWorld({ replies: [new Response('{}', { status: 429, headers: { 'retry-after': '5' } })] });
+  assert.match((await busy.call('chat', 'POST', ask)).body.text, /assistant is busy\. Try again in 5 seconds/);
+  assert.equal(busy.seen.settled[0][1], 'DELETE');
+  const lost = sharedWorld({ replies: [new Error('timeout')] });
+  assert.equal((await lost.call('chat', 'POST', ask)).status, 502);
+  assert.equal(lost.seen.settled.length, 0);
+  const refused = sharedWorld({ replies: [new Response('{}', { status: 401 })] });
+  const r = await refused.call('chat', 'POST', ask);
+  assert.deepEqual([r.status, r.body.needKey], [503, undefined]);
+});
+
+test('shared key: their own key comes first, and is stood in for when it stops working', async () => {
+  const mine = sharedWorld({ own: KEY, replies: [answered({ content: 'Hi.' })] });
+  await mine.call('chat', 'POST', ask);
+  assert.deepEqual([mine.seen.asked[0].host, mine.seen.reserved.length], ['api.groq.com', 0]);
+  const dead = sharedWorld({ own: KEY, replies: [new Response('{}', { status: 401 }), answered({ content: 'Hi.' })] });
+  assert.equal((await dead.call('chat', 'POST', ask)).body.text, 'Hi.');
+  assert.equal(dead.seen.reserved.length, 1);
+});
+
+test('shared key: a plan and its photos are counted separately', async () => {
+  const pic = 'data:image/jpeg;base64,AAAA';
+  const w = sharedWorld({ replies: [answered({ content: '{"rooms":[]}' }), answered({ content: '{"photos":[]}' })] });
+  await w.call('tour', 'POST', { plan: pic });
+  await w.call('tour', 'POST', { photos: [pic], rooms: ['Kitchen'] });
+  assert.deepEqual(w.seen.reserved.map((r) => r.p_kind), ['plan', 'photos']);
 });

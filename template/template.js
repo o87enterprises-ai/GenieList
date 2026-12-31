@@ -294,16 +294,19 @@
     });
   }
   var unitField = function (u, k) { return u[k] !== undefined ? u[k] : D.property[k]; };
-  function specLine(u) { return unitField(u, 'beds') + ' Bed · ' + unitField(u, 'baths') + ' Bath · ' + Number(unitField(u, 'sqft')).toLocaleString() + ' SF'; }
+  function specLine(u) {                               // only what the listing gives
+    return [['beds', ' Bed'], ['baths', ' Bath'], ['sqft', ' SF']].filter(function (s) { return unitField(u, s[0]); })
+      .map(function (s) { return Number(unitField(u, s[0])).toLocaleString() + s[1]; }).join(' · ');
+  }
   function statusClass(s) { s = String(s || '').toLowerCase(); return s === 'sold' ? ' sold' : (s === 'pending' || s === 'reserved' || s === 'hold') ? ' hold' : ''; }
 
   function showTag(z) {
     var u = UNITS[z.unit];
-    $('ztEyebrow').textContent = D.property.address;
+    $('ztEyebrow').textContent = D.property.auto ? '' : D.property.address || '';
     $('ztTitle').textContent = z.label || u.name;
     $('ztSpec').textContent = specLine(u);
     var st = $('ztStatus'); st.textContent = unitField(u, 'status') || 'Available'; st.className = 'pill' + statusClass(unitField(u, 'status'));
-    $('ztPrice').textContent = money(unitField(u, 'price'));
+    $('ztPrice').textContent = unitField(u, 'price') ? money(unitField(u, 'price')) : '';
     $('ztEnter').textContent = 'Enter ' + (z.label || u.name);
     if (!portrait() && curB) {
       var r = zonePx(z), x = (r.x + r.w) * curB.s + curB.tx + 14, y = (r.y + r.h / 2) * curB.s + curB.ty - 90;
@@ -335,7 +338,7 @@
     var P = D.property;
     $('pEyebrow').textContent = [unitField(u, 'status'), P.type, P.mls && 'MLS #' + P.mls].filter(Boolean).join(' · ');
     var address = !P.auto && P.address;
-    $('pTitle').textContent = (ZONES.length < 2 && address) ? address + (P.city ? ', ' + P.city + ', ' + P.state + ' ' + P.zip : '') : (u.name || z.label);
+    $('pTitle').textContent = (ZONES.length < 2 && address) ? [address, P.city, [P.state, P.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') : (u.name || z.label);
     var sp = $('pSpecs'); sp.innerHTML = '';
     [[unitField(u, 'beds'), 'Bedrooms'], [unitField(u, 'baths'), 'Baths'], [unitField(u, 'sqft'), 'Sq Ft']].forEach(function (s) {
       if (s[0] === undefined || s[0] === '') return;

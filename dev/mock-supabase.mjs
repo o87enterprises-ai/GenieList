@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 const PORT = 8799;
 const users = new Map(), tours = new Map(), files = new Map(), clients = new Map();
 let freeUsed = false;
+const tables = {}, table = (name) => (tables[name] ??= []);
 
 const session = (u) => ({ access_token: u.id, refresh_token: u.id, expires_in: 3600, user: { id: u.id, email: u.email } });
 
@@ -104,6 +105,24 @@ createServer(async (req, res) => {
     if (fn !== 'public_portal') return send(200, true);
     return send(200, { kind: c.kind, name: c.name, agent: c.agent_name, phone: c.agent_phone, stage: c.stage, note: c.note, links: c.links, showings: c.showings, done: c.done, answers: c.answers, messages: c.messages,
       tours: c.tour_ids.map((i) => tours.get(i)).filter((t) => t?.status === 'published').map((t) => ({ title: t.listing.property.address, slug: t.slug, ...(c.kind === 'seller' && { views: t.views || 0, inquiries: t.inquiries || 0 }) })) });
+  }
+  // the assistant and the web pages; every feature is allowed here, limits are tested in db/
+  if (p === '/auth/v1/recover') return send(200, {});
+  if (p === '/auth/v1/user' && req.method === 'PUT') { const u = [...users.values()].find((x) => x.id === uid); if (u) u.password = body().password; return u ? send(200, { id: u.id, email: u.email }) : send(401, {}); }
+  if (p === '/auth/v1/user' && req.method === 'GET') { const u = [...users.values()].find((x) => x.id === uid); return u ? send(200, { id: u.id, email: u.email }) : send(401, {}); }
+  if (p === '/auth/v1/user') return [...users.values()].some((u) => u.id === uid) ? send(200, { id: uid }) : send(401, {});
+  if (p === '/rest/v1/rpc/use_feature') return send(200, { allowed: true });
+  if (p === '/rest/v1/rpc/use_ai') return send(200, { allowed: true, id: 1 });
+  if (p === '/rest/v1/ai_usage') return send(204, null);
+  if (p === '/rest/v1/rpc/can_save_pages') return send(200, true);
+  if (p === '/rest/v1/rpc/public_site') return send(200, table('sites').find((s) => s.slug === body().p_slug) ?? null);
+  const name = /^\/rest\/v1\/(agent_keys|agent_looks|agent_log|sites)$/.exec(p)?.[1];
+  if (name) {
+    const key = name === 'sites' ? 'id' : 'user_id', want = url.searchParams.get(key)?.replace('eq.', '');
+    const rows = table(name).filter((r) => !want || r[key] === want);
+    if (req.method === 'GET') return send(200, rows);
+    if (req.method === 'POST') { const row = body(); tables[name] = table(name).filter((r) => name === 'agent_log' || r[key] !== row[key]).concat(row); return send(201, null); }
+    if (req.method === 'DELETE') { tables[name] = table(name).filter((r) => !rows.includes(r)); return send(204, null); }
   }
   send(404, { message: 'not in the mock: ' + p });
 }).listen(PORT, '127.0.0.1', () => console.log('mock supabase on http://127.0.0.1:' + PORT));

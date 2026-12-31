@@ -255,3 +255,8 @@ input[type=file]{font-size:13px}
 
 .does{margin:0 0 16px;padding-left:20px;line-height:1.8}
 .does li::marker{color:#8f6df0}
+label small{font-weight:400}
+.todo{margin:0;padding-left:22px;line-height:1.9}
+.todo li::marker{color:#8f6df0}
+#first .lede{margin:0}
+#vNew .actions{padding-bottom:76px}
