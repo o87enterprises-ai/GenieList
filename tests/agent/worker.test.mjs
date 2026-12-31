@@ -252,6 +252,14 @@ test('the front door is a box that can be tapped, inside the photo', async () =>
   for (const bad of [null, { x: 'a' }, { x: 90, y: 5, w: 40, h: 10 }]) assert.equal(await door(bad), null);
 });
 
+test('places on a picture sent on a square are turned back to the picture', async () => {
+  // what a real model answered for a 1363 x 940 plan whose Bath is about 65% of the way down
+  const plan = await reads([{ content: JSON.stringify({ rooms: [{ name: 'Bath', x: 82, y: 42 }] }) }], { plan: picture, shapes: [[1363, 940]] });
+  assert.deepEqual([plan.got.body.rooms[0].x, plan.got.body.rooms[0].y], [82, 61]);
+  const front = await reads([{ content: JSON.stringify({ photos: [{ room: 'Front', door: { x: 40, y: 30, w: 30, h: 30 } }] }) }], { photos: [picture], rooms: ['Kitchen'], shapes: [[300, 200]] });
+  assert.deepEqual(front.got.body.doors[0], { x: 40, y: 45, w: 30, h: 45 });
+});
+
 test('an unreadable answer leaves the photos for the person to sort', async () => {
   const { got } = await reads([{ content: 'I cannot help with that' }], { photos: [picture], rooms: ['Kitchen'] });
   assert.deepEqual(got.body, { labels: [''], captions: [''], doors: [null] });

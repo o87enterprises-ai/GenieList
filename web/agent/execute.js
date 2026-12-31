@@ -29,13 +29,13 @@ const RUN = {
     const rows = items.map((t) => `${t.title || 'Untitled'}: ${t.note}${t.slug ? ` ${w.location.origin}/t/${t.slug}` : ''}`);
     return { text: listed(rows, offline ? 'Your account could not be reached.' : 'You have no tours yet.') };
   },
-  async make_tour(w, a, api, files) {
+  async make_tour(w, a, api, files, say) {
     const pictures = (files || []).filter((f) => /^image\//.test(f.type));
     const plan = pictures.find((f) => f.name === a.plan) || pictures.find((f) => /plan/i.test(f.name));
     if (!plan) return fail('Attach the floor plan (with “plan” in its file name, or tell me which file it is) and your photos, then ask again.');
     const photos = pictures.filter((f) => f !== plan);
     if (!photos.length) return fail('Attach your room photos along with the floor plan, then ask again.');
-    const { rooms, labels, captions, doors, why } = await readHome(w, api, plan, photos);
+    const { rooms, labels, captions, doors, why } = await readHome(w, api, plan, photos, undefined, say);
     const facts = {}, agent = {};
     for (const k of ['address', 'city', 'state', 'zip', 'type', 'status', 'mls', 'blurb']) if (a[k]) facts[k] = a[k];
     for (const k of ['price', 'beds', 'baths', 'sqft', 'built', 'hoa']) if (a[k]) facts[k] = Number(a[k]);
@@ -374,9 +374,9 @@ async function checkout(w, plan) {
   return { text: 'Opening Stripe. Finish there.', href: d.url, hrefLabel: 'Open Stripe', leave: d.url };
 }
 
-export async function execute(name, args, w, api, files) {
+export async function execute(name, args, w, api, files, say) {
   if (!ACTIONS.some((x) => x.name === name) || !Object.hasOwn(RUN, name)) throw new Error(`Unknown action: ${name}`);
-  return RUN[name](w, args, api, files);
+  return RUN[name](w, args, api, files, say);
 }
 
 /** The person's records, for the model to pick ids from and for cards to name them. No contacts or messages. */

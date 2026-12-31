@@ -7,6 +7,7 @@ import { ACTIONS, AREAS, ID_KINDS, areaOf, checkArgs, toolsFor } from '../web/ag
 import { MODEL_SHAPE, PROVIDERS, customBase, detect, pickModel } from '../web/agent/providers.js';
 import { SECRET_REPLY, looksSecret, secretIn } from '../web/agent/safety.js';
 import { db, json, signedIn } from './common.js';
+import { statedFacts } from './facts.js';
 
 const MAX_KEYS = 10;
 const KEY_SHAPE = /^[A-Za-z0-9_.:-]{16,300}$/;
@@ -259,7 +260,8 @@ export async function propose({ keys, message, files, history, records, look }, 
     if (ID_KINDS[field] && !records[ID_KINDS[field]].some((r) => r.id === value)) return { kind: 'say', text: "I couldn't find that one in your account. Which one do you mean?" };
   }
   if (Object.values(args).some((v) => typeof v === 'string' && looksSecret(v))) return { kind: 'say', text: SECRET_REPLY };
-  return { kind: 'action', name: action.name, args };
+  const theirs = action.name === 'make_tour' ? statedFacts(args, [message, ...texts.map((x) => x.data)].join('\n'), history.filter((t) => t.me).map((t) => t.text)) : args;
+  return { kind: 'action', name: action.name, args: theirs };
 }
 
 /* ---------------- reading a floor plan and photos ---------------- */
@@ -269,7 +271,7 @@ const FRONT = 'Front';
 const OUTSIDE = ['Patio', 'Balcony', 'Yard', 'Pool', 'Grounds'];
 const PLAN_ASK = `This is a floor plan of a home. List each room in the order a visitor would walk them, starting with the main living space. Give its name in Title Case, where its middle is as percentages of the picture from the left (x) and top (y), and its size exactly as printed on the plan, without inch marks, or "" if no size is printed. Never estimate a size. Answer with JSON only: {"rooms":[{"name":"Kitchen","x":30,"y":40,"size":"10'7 x 7'9"}]}`;
 const photoAsk = (rooms, n) => `These are ${n} photos of one home, in order. For each give:
-"room": the room it shows, using only these names: ${rooms.join(', ')}. For outside photos use ${FRONT} (the front of the building with its entrance) or ${OUTSIDE.join(', ')}. Use "" if you are not sure.
+"room": the room the camera stands in, not one seen through an opening, using only these names: ${rooms.join(', ')}. For outside photos use ${FRONT} (the front of the building with its entrance) or ${OUTSIDE.join(', ')}. Use "" if you are not sure.
 "caption": 2 to 6 plain words for what can be seen, like "Kitchen counters and dishwasher". No praise and no guesses.
 "door": only for ${FRONT}, a box around the front entrance as percentages of the picture, like {"x":40,"y":30,"w":25,"h":40}.
 Answer with JSON only: {"photos":[{"room":"","caption":""}]} with exactly ${n} entries.`;
@@ -291,7 +293,14 @@ const doorBox = (d) => {
   return { x: at(x + w / 2, W), y: at(y + h / 2, H), w: Math.floor(W), h: Math.floor(H) };
 };
 
-export async function readPictures({ keys, plan, photos, rooms }, f = fetch) {
+/** Places read off a picture that was sent on a square, as percentages of the picture itself. */
+const unsquare = (d, shape) => {
+  const [w, h] = Array.isArray(shape) && shape.length === 2 && shape.every((n) => Number.isFinite(n) && n > 0) ? shape : [1, 1];
+  const kx = Math.max(w, h) / w, ky = Math.max(w, h) / h;
+  return { ...d, x: Number(d?.x) * kx, w: Number(d?.w) * kx, y: Number(d?.y) * ky, h: Number(d?.h) * ky };
+};
+
+export async function readPictures({ keys, plan, photos, rooms, shapes = [] }, f = fetch) {
   const pictures = plan ? [plan] : photos;
   const content = [{ type: 'text', text: plan ? PLAN_ASK : photoAsk(rooms, photos.length) }, ...pictures.map((url) => ({ type: 'image_url', image_url: { url } }))];
   const got = await rotate(keys, f)([{ role: 'user', content }]);
@@ -304,13 +313,13 @@ export async function readPictures({ keys, plan, photos, rooms }, f = fetch) {
     return {
       labels: read.map((p) => (known.includes(p.room) ? p.room : '')),
       captions: read.map((p) => (typeof p.caption === 'string' ? flat(p.caption, 60) : '')),
-      doors: read.map((p) => (p.room === FRONT ? doorBox(p.door) : null)),
+      doors: read.map((p, i) => (p.room === FRONT && p.door ? doorBox(unsquare(p.door, shapes[i])) : null)),
     };
   }
   const seen = {};
   const inside = (v) => Math.min(95, Math.max(5, Math.round(Number(v)) || 50));
   return {
-    rooms: (Array.isArray(data.rooms) ? data.rooms : []).map((r) => ({ name: flat(r?.name, 30), x: inside(r?.x), y: inside(r?.y), size: roomSize(r?.size) }))
+    rooms: (Array.isArray(data.rooms) ? data.rooms : []).map((r) => unsquare(r, shapes[0])).map((r) => ({ name: flat(r?.name, 30), x: inside(r?.x), y: inside(r?.y), size: roomSize(r?.size) }))
       .filter((r) => r.name).slice(0, 16)
       // two bedrooms must still be told apart
       .map((r) => { seen[r.name] = (seen[r.name] || 0) + 1; return seen[r.name] > 1 ? { ...r, name: `${r.name} ${seen[r.name]}` } : r; }),
@@ -442,7 +451,7 @@ async function route(request, env, f, path, user) {
     const rooms = (Array.isArray(body.rooms) ? body.rooms : []).map((r) => flat(r, 30)).filter(Boolean).slice(0, 16);
     const plan = body.plan;
     if (plan ? !isPicture(plan) : !(photos.length && photos.length <= 5 && photos.every(isPicture) && rooms.length)) return json({ error: 'Those pictures could not be read.' }, 400);
-    return answer(plan ? 'plan' : 'photos', (keys) => readPictures({ keys, plan, photos, rooms }, f));
+    return answer(plan ? 'plan' : 'photos', (keys) => readPictures({ keys, plan, photos, rooms, shapes: Array.isArray(body.shapes) ? body.shapes : [] }, f));
   }
 
   if (path === 'chat' && method === 'POST') {

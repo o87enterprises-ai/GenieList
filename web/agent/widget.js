@@ -24,6 +24,7 @@ const session = {
 let uid = null;
 let items = [];
 let files = [];
+let doing = ''; // how far a long action has got
 let attachedLast = []; // the files of the last message that had any, for the card it led to
 let status = null; // null = not known yet; { on, has }
 let notice = '';
@@ -260,7 +261,7 @@ function message(item) {
     box.appendChild(save);
   }
   if (!a) return box;
-  if (a.state !== 'waiting') box.appendChild(el('small', '', STATES[a.state]));
+  if (a.state !== 'waiting') box.appendChild(el('small', '', (a.state === 'running' && doing) || STATES[a.state]));
   else {
     const acts = el('div', 'gla-row');
     const yes = button(YES[a.approval], 'gla-btn', () => locked(() => run(item.id)));
@@ -401,10 +402,11 @@ async function run(id) {
   const { name, args } = card.action;
   let done;
   try {
-    done = await execute(name, args, window, api, attachedLast);
+    done = await execute(name, args, window, api, attachedLast, (t) => { doing = t; render(); });
   } catch (e) {
     done = { text: e.message || "That didn't work. Try again.", failed: true };
   }
+  doing = '';
   // the result belongs to whoever pressed, even if someone else has signed in since
   commit(settle(who === uid ? items : load(who, store), id, done, crypto.randomUUID()), who);
   if (ACTIONS.find((a) => a.name === name).approval !== 'read' && name !== 'sign_out') api('log', 'POST', { name, args, ok: !done.failed }).catch(() => {});

@@ -218,3 +218,13 @@ test('a delete that fails is said, not reported as done', async () => {
   const r = await execute('delete_site', { siteId: 'id-1' }, w.w);
   assert.deepEqual([r.failed, r.text], [true, 'Wait half a minute.']);
 });
+
+test('sorting photos says how far it has got', async () => {
+  const { readHome } = await import('../../web/agent/tour.js');
+  const said = [];
+  const api = async (_, __, body) => (body.plan ? { rooms: [{ name: 'Kitchen' }] } : { labels: body.photos.map(() => 'Kitchen') });
+  const w = { GLApp: { toCanvas: async () => ({ toDataURL: () => 'x' }) } };
+  await readHome(w, api, {}, [1, 2, 3, 4], async () => {}, (s) => said.push(s));
+  assert.equal(said.length, 3);
+  assert.match(said[2], /3 of 4/);
+});

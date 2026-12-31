@@ -7,8 +7,22 @@ const MAX_WAIT = 65; // seconds: a per-minute limit is worth waiting out, a dail
 
 const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
 
-export async function readHome(w, api, plan, photos, wait = sleep) {
-  const shrink = async (file, size) => (await w.GLApp.toCanvas(file, size)).toDataURL('image/jpeg', 0.75);
+export async function readHome(w, api, plan, photos, wait = sleep, say = () => {}) {
+  // Vision models measure both ways along the longer side, so a wide picture gets its places too high. It is sent
+  // on a white square with its own width and height, and the server turns the places back.
+  const shrink = async (file, size) => {
+    const c = await w.GLApp.toCanvas(file, size);
+    let sent = c;
+    if (c.width !== c.height) {
+      sent = w.document.createElement('canvas');
+      sent.width = sent.height = Math.max(c.width, c.height);
+      const g = sent.getContext('2d');
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, sent.width, sent.height);
+      g.drawImage(c, 0, 0);
+    }
+    return { url: sent.toDataURL('image/jpeg', 0.75), shape: [c.width || 1, c.height || 1] };
+  };
   const ask = async (body) => {
     for (let tries = 0, failed = false; ; tries++) {
       let got;
@@ -21,11 +35,14 @@ export async function readHome(w, api, plan, photos, wait = sleep) {
   };
   const out = { rooms: [], labels: photos.map(() => ''), captions: photos.map(() => ''), doors: photos.map(() => null), why: '' };
   try {
-    out.rooms = (await ask({ plan: await shrink(plan, PLAN) })).rooms || [];
+    say('Reading the floor plan…');
+    const drawn = await shrink(plan, PLAN);
+    out.rooms = (await ask({ plan: drawn.url, shapes: [drawn.shape] })).rooms || [];
     const names = out.rooms.map((r) => r.name);
     for (let i = 0; names.length && i < photos.length; i += BATCH) {
+      say(`Sorting photos: ${i} of ${photos.length} done. Keep this page open.`);
       const some = await Promise.all(photos.slice(i, i + BATCH).map((f) => shrink(f, SMALL)));
-      const { labels = [], captions = [], doors = [] } = await ask({ photos: some, rooms: names });
+      const { labels = [], captions = [], doors = [] } = await ask({ photos: some.map((p) => p.url), shapes: some.map((p) => p.shape), rooms: names });
       some.forEach((_, n) => { out.labels[i + n] = labels[n] || ''; out.captions[i + n] = captions[n] || ''; out.doors[i + n] = doors[n] || null; });
     }
   } catch (e) {
