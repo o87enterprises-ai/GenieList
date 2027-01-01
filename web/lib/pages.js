@@ -18,8 +18,9 @@ window.GLPages = (function () {
         var t = rows.filter(function (r) { return r.slug === h.tour && r.status === 'published'; })[0];
         if (!t) throw new Error('This page is built from a tour. Publish that tour first.');
         var L = JSON.parse(JSON.stringify(t.listing));
+        var was = L.property || {};
         L.agent = agent;
-        L.property = { address: h.address, city: h.city, state: h.state, zip: h.zip, price: Number(h.price), beds: h.beds, baths: h.baths, sqft: Number(h.sqft), type: 'For sale', blurb: h.blurb, features: [] };
+        L.property = { address: h.address, city: h.city, state: h.state, zip: h.zip, price: Number(h.price), beds: h.beds, baths: h.baths, sqft: Number(h.sqft), type: was.type || 'For sale', blurb: h.blurb, features: was.features || [], built: was.built, mls: was.mls };
         L.building = { image: h.frontRef };
         L.tourUrl = location.origin + '/t/' + t.slug;
         return L;

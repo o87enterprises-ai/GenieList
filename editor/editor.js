@@ -38,7 +38,7 @@
   /* ---------------- state helpers ---------------- */
   var uid = function () { return Object.keys(S.listing.units)[0]; };
   var U = function () { return S.listing.units[uid()]; };
-  var Z = function () { return S.listing.building.zones[0]; };
+  var Z = function () { return S.listing.building ? S.listing.building.zones[0] : null; };
   var photoNames = {}, refOf = {};   // photos on this device are shown through temporary blob: addresses
   var base = function (p) { return photoNames[p] || String(p).split('/').pop(); };
 
@@ -133,8 +133,8 @@
 
   /* ---------------- chrome ---------------- */
   var STEPS = [['details', 'Details'], ['building', 'Building'], ['plan', 'Floor plan'], ['photos', 'Photos'], ['review', 'Review & export']];
-  // A tour made in the app is only the floor plan and photos: no listing form, and no building step without a front photo.
-  var steps = function () { return STEPS.filter(function (s) { return !TOUR || (s[0] !== 'details' && (s[0] !== 'building' || S.listing.building)); }); };
+  // A tour made in the app starts from the floor plan and photos, so nothing on the Details or Front steps is required.
+  var steps = function () { return STEPS; };
   function refreshChrome() {
     var P = S.listing.property;
     $('#hdTitle').textContent = P.auto ? 'Tour' : P.address + (P.city ? ', ' + P.city : '');
@@ -146,8 +146,16 @@
     steps().forEach(function (s) {
       var c = s[0] === 'review' ? 0 : openItems(s[0]).length + (s[0] === 'details' ? missing().length : 0);
       nav.appendChild(h('button', { class: 'step', type: 'button', 'aria-current': S.step === s[0] ? 'step' : false, onclick: function () { go(s[0]); } },
-        h('span', { text: TOUR && s[0] === 'review' ? 'Publish' : s[1] }), c ? h('small', { text: String(c) }) : (s[0] !== 'review' ? h('small', { class: 'ok', text: '✓', 'aria-label': 'all checked' }) : null)));
+        h('span', { text: TOUR && s[0] === 'review' ? 'Publish' : TOUR && s[0] === 'building' ? 'Front photo' : s[1] }), c ? h('small', { text: String(c) }) : (s[0] !== 'review' && (s[0] !== 'building' || S.listing.building) ? h('small', { class: 'ok', text: '✓', 'aria-label': 'all checked' }) : null)));
     });
+  }
+  // one clear way forward at the foot of every step
+  function onward(m) {
+    var all = steps(), i = all.map(function (s) { return s[0]; }).indexOf(S.step), next = all[i + 1];
+    if (!TOUR || !next) return;
+    var names = { building: 'Front photo', review: 'Publish' };
+    m.appendChild(h('p', { class: 'onward' }, i ? h('button', { class: 'btn ghost', type: 'button', onclick: function () { go(all[i - 1][0]); } }, 'Back') : null,
+      h('button', { class: 'btn solid', type: 'button', onclick: function () { S.items.forEach(function (it) { if (it.step === S.step) S.resolved.add(it.id); }); save(); go(next[0]); } }, (S.step === 'building' && !S.listing.building || S.step === 'photos' && S.unassigned.length ? 'Next: ' : 'Looks good. Next: ') + (names[next[0]] || next[1]))));
   }
   function go(step) { S.step = step; refreshChrome(); render(); $('#main').scrollTop = 0; }
 
@@ -209,17 +217,22 @@
   var REQUIRED = ['agent.name', 'property.address', 'property.city', 'property.state', 'property.price', 'property.beds', 'property.baths', 'property.sqft'];
 
   function field(spec, wide) {
-    var path = spec[0], type = spec[2] || 'text', val = getPath(S.listing, path);
+    var path = spec[0], type = spec[2] || 'text', val = getPath(S.listing, path), P = S.listing.property;
+    if (path === 'property.address' && P.auto) val = '';                       // a made-up address is never shown
     var inp;
     if (type === 'select') {
-      inp = h('select', { id: 'f-' + path }, spec[3].concat(val && spec[3].indexOf(val) < 0 ? [val] : []).map(function (o) { return h('option', { value: o, selected: o === val }, o); }));
+      inp = h('select', { id: 'f-' + path }, (TOUR ? [''] : []).concat(spec[3], val && spec[3].indexOf(val) < 0 ? [val] : []).map(function (o) { return h('option', { value: o, selected: o === val }, o); }));
     } else inp = h('input', { id: 'f-' + path, type: type === 'number' ? 'number' : 'text', value: val === undefined ? '' : val, step: 'any' });
     inp.addEventListener('input', function () {
       var v = inp.value;
       if (type === 'number') v = v === '' ? undefined : Number(v);
+      if (TOUR && path === 'property.address') {         // the database wants an address for every tour
+        if (v.trim()) delete P.auto; else { v = 'Tour ' + crypto.randomUUID().slice(0, 8); P.auto = true; }
+      }
+      if (v === '') v = undefined;
       setPath(S.listing, path, v); save();
     });
-    return h('label', { class: 'f' + (wide ? ' wide' : '') }, spec[1] + (REQUIRED.indexOf(path) >= 0 ? ' *' : ''), inp);
+    return h('label', { class: 'f' + (wide ? ' wide' : '') }, spec[1] + (!TOUR && REQUIRED.indexOf(path) >= 0 ? ' *' : ''), inp);
   }
 
   function renderDetails(m) {
@@ -231,12 +244,12 @@
     var color = h('input', { id: 'f-accent', type: 'color', value: (S.listing.theme && S.listing.theme.accent) || '#c9922e' });
     color.addEventListener('input', function () { S.listing.theme = S.listing.theme || {}; S.listing.theme.accent = color.value; document.documentElement.style.setProperty('--accent', color.value); save(); });
     m.appendChild(h('h2', { text: 'Listing details' }));
-    m.appendChild(h('p', { class: 'lede', text: 'These come from you, not from the photos. Fields marked * are required. The unit name and the label on the building appear on the tour.' }));
+    m.appendChild(h('p', { class: 'lede', text: TOUR ? 'Shown on your tour. Leave blank what you do not want to show.' : 'These come from you, not from the photos. Fields marked * are required. The unit name and the label on the building appear on the tour.' }));
     m.appendChild(h('fieldset', {}, h('legend', { text: 'Property' }), h('div', { class: 'form' }, F_PROP.map(function (s) { return field(s); }),
       h('label', { class: 'f wide' }, 'Description', blurb), h('label', { class: 'f wide' }, 'Highlights (one per line)', feats))));
     m.appendChild(h('fieldset', {}, h('legend', { text: 'Unit on the tour' }), h('div', { class: 'form' },
       field(['units.$.name', 'Unit name (shown on the tour)']),
-      h('label', { class: 'f' }, 'Label on the building', (function () {
+      Z() && h('label', { class: 'f' }, 'Label on the building', (function () {
         var i = h('input', { id: 'f-zone-label', value: Z().label || '' }); i.addEventListener('input', function () { Z().label = i.value; save(); }); return i; })()),
     )));
     m.appendChild(h('fieldset', {}, h('legend', { text: 'Agent' }), h('div', { class: 'form' }, F_AGENT.map(function (s) { return field(s); }),
@@ -245,9 +258,15 @@
 
   /* ---------------- step: building ---------------- */
   function renderBuilding(m) {
+    if (!S.listing.building) {
+      m.appendChild(h('h2', { text: 'Front photo' }));
+      m.appendChild(h('p', { class: 'lede', text: 'Visitors start at the front door. Without this, the tour opens on the floor plan.' }));
+      m.appendChild(h('button', { class: 'btn solid', type: 'button', onclick: function () { pickPhoto('Choose the front photo', setBuilding); } }, 'Choose front photo'));
+      return;
+    }
     var B = S.listing.building, z = Z(), rect = z.rect;
-    m.appendChild(h('h2', { text: 'Building' }));
-    m.appendChild(h('p', { class: 'lede', text: 'Drag the purple box so it sits on this unit\'s entrance. Visitors will hover and tap this box to step inside. Drag the corners to resize.' }));
+    m.appendChild(h('h2', { text: TOUR ? 'Front photo' : 'Building' }));
+    m.appendChild(h('p', { class: 'lede', text: TOUR ? 'Drag the purple box over the front door. Visitors tap it to step inside.' : 'Drag the purple box so it sits on this unit\'s entrance. Visitors will hover and tap this box to step inside. Drag the corners to resize.' }));
     var t = todos('building'); if (t) m.appendChild(t);
     var cv = cropView(B.image, B.crop, 'bld');
     var box = h('div', { class: 'zone-box', role: 'group', 'aria-label': 'Unit zone' },
@@ -270,20 +289,20 @@
     });
     cv.inner.appendChild(box);
     var side = h('div', { class: 'side' },
-      h('div', { class: 'card' }, h('h3', { text: 'Building photo' }), h('p', { class: 'hint', text: 'Pick the photo that shows the front of the home most clearly, ideally with the street number.' }),
-        h('button', { class: 'btn ghost small', type: 'button', onclick: function () { pickPhoto('Choose the building photo', function (src) { setBuilding(src); }); } }, 'Change building photo')),
+      h('div', { class: 'card' }, h('h3', { text: TOUR ? 'Wrong photo?' : 'Building photo' }), h('p', { class: 'hint', text: 'Pick the photo that shows the front of the home most clearly, ideally with the street number.' }),
+        h('button', { class: 'btn ghost small', type: 'button', onclick: function () { pickPhoto(TOUR ? 'Choose the front photo' : 'Choose the building photo', function (src) { setBuilding(src); }); } }, TOUR ? 'Change front photo' : 'Change building photo')),
       h('div', { class: 'card' }, h('h3', { text: 'Tips' }), h('p', { class: 'hint', text: 'Cover the door and the area around it. A box that is too small is hard to tap on a phone.' })));
     m.appendChild(h('div', { class: 'cols' }, h('div', { class: 'stage-card' }, cv.view), side));
   }
 
   function setBuilding(src) {
-    var B = S.listing.building, old = B.image;
+    var B = S.listing.building || (S.listing.building = { zones: [{ unit: uid(), label: U().name || 'Home', rect: { x: 32, y: 30, w: 36, h: 44 } }] }), old = B.image;
     if (src === old) return;
     removePhoto(src);
-    S.unassigned.push({ src: old });
-    B.image = src; B.alt = 'Front of ' + S.listing.property.address;
+    if (old) S.unassigned.push({ src: old });
+    B.image = src; B.alt = 'Front of ' + (S.listing.property.auto ? 'the home' : S.listing.property.address);
     var it = S.items.filter(function (x) { return x.id === 'zone-guess:'; })[0];
-    if (!it) S.items.push({ id: 'zone-guess:', type: 'zone-guess', step: 'building', text: 'Building photo changed: check the unit zone.' });
+    if (!it) S.items.push({ id: 'zone-guess:', type: 'zone-guess', step: 'building', text: 'Check the box sits on the front door.' });
     S.resolved.delete('zone-guess:'); save(); render();
   }
 
@@ -360,6 +379,25 @@
     var t = f.list[f.i]; f.list[f.i] = f.list[j]; f.list[j] = t; save(); render();
   }
 
+  // tap several photos, then tap their room
+  var picked = new Set();
+  function pickBar() {
+    var bar = $('#pickbar'); if (bar) bar.remove();
+    if (!TOUR || !picked.size || S.step !== 'photos') return;
+    var to = function (id) { return function () {
+      var srcs = Array.from(picked); picked.clear();
+      srcs.forEach(function (src) {
+        var p = removePhoto(src); if (!p) return;
+        (id === UNUSED ? S.unassigned : roomById(id).photos).push(p); resolveBy('photo-unsure', base(src));
+      });
+      save(); render(); toast(srcs.length + ' photo' + (srcs.length === 1 ? '' : 's') + ' moved to ' + (id === UNUSED ? 'Not used' : roomById(id).name));
+    }; };
+    document.body.appendChild(h('div', { id: 'pickbar', role: 'group', 'aria-label': 'Move chosen photos' },
+      h('b', {}, picked.size + ' chosen. Move to:'),
+      h('div', {}, roomsOf().map(function (r) { return h('button', { class: 'btn small solid', type: 'button', onclick: to(r.id) }, r.name); }),
+        h('button', { class: 'btn small ghost', type: 'button', onclick: to(UNUSED) }, 'Not used'))));
+  }
+
   function photoCard(p) {
     var it = S.items.filter(function (x) { return x.type === 'photo-unsure' && x.file === base(p.src) && !isResolved(x); })[0];
     var f = findPhoto(p.src);
@@ -369,20 +407,28 @@
     sel.addEventListener('change', function () { if (sel.value) movePhoto(p.src, sel.value); });
     var cap = h('input', { value: p.caption || '', placeholder: 'Caption (optional)', 'aria-label': 'Caption' });
     cap.addEventListener('input', function () { if (cap.value) p.caption = cap.value; else delete p.caption; save(); });
+    var im = h('div', TOUR ? { class: 'im', role: 'button', tabindex: '0', 'aria-label': 'Choose this photo', 'aria-pressed': String(picked.has(p.src)) } : { class: 'im' });
+    im.appendChild(h('img', { src: p.src, alt: p.caption || base(p.src), draggable: 'false' }));
+    if (it) im.appendChild(h('span', { class: 'flagtag', text: 'Check room' }));
     var card = h('div', { class: 'ph' + (it ? ' flag' : ''), draggable: 'true' },
-      h('div', { class: 'im' }, h('img', { src: p.src, alt: p.caption || base(p.src), draggable: 'false' }), it ? h('span', { class: 'flagtag', text: 'Check room' }) : null),
+      im,
       h('div', { class: 'ctl' }, cap, sel,
         h('div', { class: 'row' },
           h('button', { class: 'btn small ghost', type: 'button', 'aria-label': 'Move earlier', onclick: function () { shift(p.src, -1); } }, '‹'),
           h('button', { class: 'btn small ghost', type: 'button', 'aria-label': 'Move later', onclick: function () { shift(p.src, 1); } }, '›'),
-          S.listing.building ? h('button', { class: 'btn small ghost', type: 'button', title: 'Use as the building photo', onclick: function () { setBuilding(p.src); } }, 'Building') : null),
+          S.listing.building ? h('button', { class: 'btn small ghost', type: 'button', title: 'Use as the front photo', onclick: function () { setBuilding(p.src); } }, TOUR ? 'Front' : 'Building') : null),
         it ? h('button', { class: 'btn small solid', type: 'button', onclick: function () { resolve(it.id); render(); } }, 'Room is right') : null));
+    if (TOUR) {
+      var toggle = function () { if (picked.has(p.src)) picked.delete(p.src); else picked.add(p.src); im.setAttribute('aria-pressed', String(picked.has(p.src))); pickBar(); };
+      im.addEventListener('click', toggle);
+      im.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    }
     card.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', p.src); e.dataTransfer.effectAllowed = 'move'; });
     return card;
   }
 
   function strip(photos, id) {
-    var s = h('div', { class: 'strip', 'data-room': id }, photos.length ? photos.map(photoCard) : h('span', { class: 'empty', text: 'No photos. Drag one here or use "Move to…" on a photo.' }));
+    var s = h('div', { class: 'strip', 'data-room': id }, photos.length ? photos.map(photoCard) : h('span', { class: 'empty', text: TOUR ? 'No photos yet.' : 'No photos. Drag one here or use "Move to…" on a photo.' }));
     s.addEventListener('dragover', function (e) { e.preventDefault(); s.classList.add('over'); });
     s.addEventListener('dragleave', function () { s.classList.remove('over'); });
     s.addEventListener('drop', function (e) { e.preventDefault(); s.classList.remove('over'); var src = e.dataTransfer.getData('text/plain'); if (src) movePhoto(src, id); });
@@ -391,7 +437,7 @@
 
   function renderPhotos(m) {
     m.appendChild(h('h2', { text: 'Photos' }));
-    m.appendChild(h('p', { class: 'lede', text: TOUR ? 'Put each photo in its room: drag it, or use "Move to…".' : 'Photos were sorted into rooms automatically. Photos marked "Check room" were close calls. Drag a photo to another room, or use "Move to…" on a phone. The first photo in a room is the one visitors see first.' }));
+    m.appendChild(h('p', { class: 'lede', text: TOUR ? 'Tap the photos of one room, then tap the room\'s name. The first photo in a room shows first.' : 'Photos were sorted into rooms automatically. Photos marked "Check room" were close calls. Drag a photo to another room, or use "Move to…" on a phone. The first photo in a room is the one visitors see first.' }));
     // new tours start with every photo unplaced, so show those first
     var unused = h('div', { class: 'sec' }, h('h3', {}, 'Not used', h('small', { text: 'photos here are left out of the tour' })), strip(S.unassigned, UNUSED));
     if (TOUR && S.unassigned.length) m.appendChild(unused);
@@ -426,6 +472,12 @@
     var out = [], P = S.listing.property;
     var miss = missing();
     if (!TOUR) out.push(miss.length ? { c: 'bad', t: 'Missing details: ' + miss.map(function (p) { return p.split('.').pop(); }).join(', ') } : { c: 'ok', t: 'All required details are filled in.' });
+    if (TOUR) {
+      var gaps = REQUIRED.filter(function (p) { return p !== 'property.address' && !getPath(S.listing, p); }).map(function (p) { return p === 'agent.name' ? 'your name' : p === 'property.sqft' ? 'square feet' : p.split('.').pop(); });
+      if (P.auto) gaps.unshift('address');
+      if (!S.listing.building) gaps.push('front photo');
+      if (gaps.length) out.push({ c: 'warn', t: 'Not on your tour yet: ' + gaps.join(', ') + '.' });
+    }
     if (TOUR && !roomsOf().some(function (r) { return r.photos.length; })) out.push({ c: 'bad', t: 'Put at least one photo in a room first.' });
     if (!TOUR && (!U().name || U().name === 'Unit')) out.push({ c: 'warn', t: 'The unit is still called "Unit". Give it a name on the Details step (for example "Condo #2").' });
     var empty = roomsOf().filter(function (r) { return !r.photos.length; });
@@ -482,7 +534,7 @@
       box.className = 'chk ' + (bad ? 'bad' : 'ok');
       box.innerHTML = '';
       box.appendChild(h('span', { class: 'ic', text: bad ? '✗' : '✓' }));
-      box.appendChild(h('span', { text: bad ? 'The tour file has problems: ' + r.errors.concat(r.missing.map(function (x) { return 'missing file ' + x; })).join('; ') : 'The tour file passes the template\'s checks and every photo loads.' }));
+      box.appendChild(h('span', { text: bad ? 'The tour file has problems: ' + r.errors.concat(r.missing.map(function (x) { return 'missing file ' + x; })).join('; ') : TOUR ? 'Your tour works and every photo loads.' : 'The tour file passes the template\'s checks and every photo loads.' }));
       S.validation = r;
     });
   }
@@ -562,6 +614,9 @@
               var url = location.origin + '/t/' + res.slug;
               say('Your tour is live.');
               $('#published').appendChild(h('p', {}, h('a', { href: url, target: '_blank' }, url)));
+              $('#published').appendChild(h('p', {}, h('button', { class: 'btn solid', type: 'button', onclick: function () {
+                navigator.clipboard.writeText(url).then(function () { toast('Link copied. Paste it in a text, email or post.'); }, function () { toast('Copy the link above.'); });
+              } }, 'Copy link'), ' ', h('a', { class: 'btn ghost', href: '/' }, 'Back to home')));
             });
           });
       });
@@ -581,6 +636,7 @@
     var m = $('#main'); m.innerHTML = '';
     if (S.restored && !S.restoredShown) { S.restoredShown = true; toast('Restored your earlier edits'); }
     ({ details: renderDetails, building: renderBuilding, plan: renderPlan, photos: renderPhotos, review: renderReview })[S.step](m);
+    onward(m); pickBar();
     refreshChrome();
   }
 
@@ -646,7 +702,9 @@
         });
       })).then(function () {
         var d = GLLocal.map(r.draft, function (s) { return urls[s] || s; });
-        S = { listing: d.listing, unassigned: d.unassigned || [], items: d.items || [], resolved: new Set(d.resolved || []), step: 'plan', selRoom: null, validation: null };
+        S = { listing: d.listing, unassigned: d.unassigned || [], items: d.items || [], resolved: new Set(d.resolved || []), step: 'building', selRoom: null, validation: null };
+        // straight to the first thing that still needs a look
+        if (!openItems().length) S.step = 'review';
       });
     });
   }

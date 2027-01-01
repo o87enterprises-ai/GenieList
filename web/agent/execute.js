@@ -29,20 +29,25 @@ const RUN = {
     const rows = items.map((t) => `${t.title || 'Untitled'}: ${t.note}${t.slug ? ` ${w.location.origin}/t/${t.slug}` : ''}`);
     return { text: listed(rows, offline ? 'Your account could not be reached.' : 'You have no tours yet.') };
   },
-  async make_tour(w, a, api, files) {
+  async make_tour(w, a, api, files, say) {
     const pictures = (files || []).filter((f) => /^image\//.test(f.type));
     const plan = pictures.find((f) => f.name === a.plan) || pictures.find((f) => /plan/i.test(f.name));
     if (!plan) return fail('Attach the floor plan (with “plan” in its file name, or tell me which file it is) and your photos, then ask again.');
     const photos = pictures.filter((f) => f !== plan);
     if (!photos.length) return fail('Attach your room photos along with the floor plan, then ask again.');
-    const { rooms, labels, why } = await readHome(w, api, plan, photos);
-    const facts = {};
-    for (const k of ['address', 'city', 'state', 'zip']) if (a[k]) facts[k] = a[k];
-    for (const k of ['price', 'beds', 'baths', 'sqft']) if (a[k]) facts[k] = Number(a[k]);
-    const made = await w.GLApp.makeTour(plan, photos, { facts, rooms, labels });
+    const { rooms, labels, captions, doors, why } = await readHome(w, api, plan, photos, undefined, say);
+    const facts = {}, agent = {};
+    for (const k of ['address', 'city', 'state', 'zip', 'type', 'status', 'mls', 'blurb']) if (a[k]) facts[k] = a[k];
+    for (const k of ['price', 'beds', 'baths', 'sqft', 'built', 'hoa']) if (a[k]) facts[k] = Number(a[k]);
+    if (a.features) facts.features = a.features.split(/[;\n]/).map((s) => s.trim()).filter(Boolean).slice(0, 6);
+    for (const k of ['name', 'brokerage', 'phone']) if (a[k]) agent[k] = a[k];
+    const made = await w.GLApp.makeTour(plan, photos, { facts, agent, rooms, labels, captions, doors });
     const placed = labels.filter(Boolean).length;
+    // what the sample tour shows that this one does not have yet
+    const lacks = [['address', 'address'], ['price', 'price'], ['beds', 'bedrooms'], ['baths', 'baths'], ['sqft', 'square feet'], ['blurb', 'description']].filter(([k]) => !facts[k]).map(([, word]) => word);
+    if (!why && !labels.includes('Front')) lacks.push('front photo');
     return {
-      text: `Built a draft tour: ${rooms.length || 'no'} rooms, ${placed} of ${photos.length} photos placed.${why ? ` ${why} Sort the rest in the editor.` : ' Check them, then press Publish when you are happy.'}`,
+      text: `Built a draft tour: ${rooms.length || 'no'} rooms, ${placed} of ${photos.length} photos placed.${lacks.length ? ` Still to add: ${lacks.join(', ')}.` : ''}${why ? ` ${why} Sort the rest in the editor.` : ' Check them, then press Publish when you are happy.'}`,
       leave: `/editor/?tour=${made.id}`,
     };
   },
@@ -369,9 +374,9 @@ async function checkout(w, plan) {
   return { text: 'Opening Stripe. Finish there.', href: d.url, hrefLabel: 'Open Stripe', leave: d.url };
 }
 
-export async function execute(name, args, w, api, files) {
+export async function execute(name, args, w, api, files, say) {
   if (!ACTIONS.some((x) => x.name === name) || !Object.hasOwn(RUN, name)) throw new Error(`Unknown action: ${name}`);
-  return RUN[name](w, args, api, files);
+  return RUN[name](w, args, api, files, say);
 }
 
 /** The person's records, for the model to pick ids from and for cards to name them. No contacts or messages. */

@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GenieList — Real Estate Listing Genie</title>
-  <meta name="description" content="Turn the photos and floor plan you already have into an interactive tour buyers can't scroll past. Plus private buyer and seller pages. First month free.">
+  <meta name="description" content="Turn the photos and floor plan you already have into an interactive tour buyers can't scroll past. Plus private buyer and seller pages. Free to start.">
   <meta property="og:title" content="GenieList — Real Estate Listing Genie">
-  <meta property="og:description" content="Turn your existing listing photos and floor plan into an interactive tour. First month free, no upfront fee, then 50% off for 3 months.">
+  <meta property="og:description" content="Turn your existing listing photos and floor plan into an interactive tour. Free to start, no card needed.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://genielist-epk.o87enterprises.workers.dev/">
   <meta property="og:image" content="https://genielist-epk.o87enterprises.workers.dev/assets/social-card.jpg">
@@ -40,12 +40,12 @@
     </a>
 
     <nav class="site-nav" aria-label="Primary">
-      <a href="#live-tour">Live tour</a>
-      <a href="#mini-tours">Rooms</a>
+      <a href="#live-tour">Sample tour</a>
       <a href="#clients">Clients</a>
       <a href="#new-tour">Assistant</a>
       <a href="#final-examples">Final listings</a>
-      <a href="#offer">Offer</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#about">About</a>
     </nav>
 
     <div class="header-right">
@@ -99,8 +99,8 @@
                href="https://genielist-app.o87enterprises.workers.dev/?role=selling&amp;promo=GENIE50&amp;utm_source=epk">
               Start free
             </a>
-            <a class="btn btn-glass" href="#live-tour">
-              Launch the live tour
+            <a class="btn btn-glass" href="template/?data=listing.json" target="_blank" rel="noopener">
+              Open the sample tour
             </a>
             <button class="btn btn-glass" type="button" data-share>Share with a friend</button>
           </div>
@@ -139,8 +139,8 @@
           <span>inputs</span>
         </div>
         <div>
-          <strong>~10 min</strong>
-          <span>to a tour</span>
+          <strong>3D</strong>
+          <span>floor plan to walk</span>
         </div>
         <div>
           <strong>0</strong>
@@ -153,40 +153,11 @@
       </div>
     </section>
 
-    <!-- 3. THE 72-HOUR WINDOW -->
-    <section class="section section-dark" id="why" aria-labelledby="why-title">
-      <div class="container two-col">
-        <div class="reveal">
-          <p class="eyebrow">The 72-hour window</p>
-          <h2 id="why-title">Don't miss it.</h2>
-        </div>
-
-        <div class="reveal glass-card" aria-label="Time comparison infographic">
-          <p class="mini-label">Time to a shareable listing asset</p>
-
-          <div class="bar-chart">
-            <div class="bar-row">
-              <span>Manual posts + copy + links</span>
-              <div class="bar-track">
-                <div class="bar bar-long">2–3 hrs</div>
-              </div>
-            </div>
-            <div class="bar-row">
-              <span>GenieList tour</span>
-              <div class="bar-track">
-                <div class="bar bar-short">~10 min</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <!-- 4. LIVE TOUR -->
     <section class="section section-dark section-tour" id="live-tour" aria-labelledby="live-title">
       <div class="container">
         <div class="section-head reveal">
-          <p class="eyebrow">The web tour</p>
+          <p class="eyebrow">Sample tour</p>
           <h2 id="live-title">Walk it.</h2>
         </div>
 
@@ -197,13 +168,33 @@
                  width="1600" height="1067" loading="lazy">
             <div class="tour-poster-overlay">
               <button class="btn btn-violet" id="launch-tour" type="button">
-                Launch the live tour
+                Start the sample tour
               </button>
-                          </div>
+              <a class="btn btn-glass" href="template/?data=listing.json" target="_blank" rel="noopener">Full screen</a>
+            </div>
           </div>
         </div>
 
-        <p class="tour-note reveal">Sample: 11490 SW Crown Dr #2</p>
+        <p class="tour-note reveal">11490 SW Crown Dr #2. Made from its floor plan and listing photos. Sample only, not for sale here.</p>
+      </div>
+    </section>
+
+    <!-- 3. WHAT YOU NEED -->
+    <section class="section section-dark" id="why" aria-labelledby="why-title">
+      <div class="container two-col">
+        <div class="reveal">
+          <p class="eyebrow">Before you start</p>
+          <h2 id="why-title">Have three things.</h2>
+        </div>
+
+        <div class="reveal glass-card">
+          <p class="mini-label">For your tour</p>
+          <ul class="check-list">
+            <li>A picture of the floor plan</li>
+            <li>The listing photos you have</li>
+            <li>The address and price</li>
+          </ul>
+        </div>
       </div>
     </section>
 
@@ -266,7 +257,7 @@
         <div class="nt-panel glass-card" role="tabpanel" id="nt-0" aria-labelledby="nt-tab-0">
           <div>
             <h3>Just ask.</h3>
-            <ul class="check-list"><li>Type it, or attach a photo</li><li>Listing descriptions and follow-ups</li><li>Your own AI key, many providers</li></ul>
+            <ul class="check-list"><li>Type it, or attach a photo</li><li>Listing descriptions and follow-ups</li><li>AI included, or use your own key</li></ul>
           </div>
           <div class="nt-chat"><p class="nt-me">What listings do I have?</p><p>12 Oak Street and 2 more. Which one shall we work on?</p><p class="nt-me">Save my style: navy and gold</p></div>
         </div>
@@ -363,7 +354,7 @@
     <section class="section section-dark" id="audiences" aria-labelledby="audiences-title">
       <div class="container">
         <div class="section-head reveal">
-          <p class="eyebrow">Two dashboards, one subscription</p>
+          <p class="eyebrow">Both sides, one account</p>
           <h2 id="audiences-title">Selling or buying.</h2>
         </div>
 
@@ -388,7 +379,7 @@
             <p class="mini-label">For buying agents</p>
             <h3>See it first.</h3>
             <ul class="check-list">
-              <li>Tour any home you show</li>
+              <li>Tour from a home's plan and photos</li>
               <li>Send one link</li>
               <li>Private buyer page</li>
             </ul>
@@ -402,13 +393,50 @@
       </div>
     </section>
 
-    <!-- 9. OFFER -->
+    <!-- 9. PRICING. Prices and limits are worker/billing.js PLANS; change both together. -->
+    <section class="section section-dark" id="pricing" aria-labelledby="pricing-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow">Pricing</p>
+          <h2 id="pricing-title">Every plan has everything.</h2>
+          <p>You pay for how often you use it.</p>
+        </div>
+
+        <div class="price-grid">
+          <article class="audience-card reveal">
+            <p class="mini-label">Free</p>
+            <p class="price"><strong>$0</strong></p>
+            <ul class="check-list"><li>Each feature once a month</li><li>No card</li></ul>
+            <a class="btn btn-violet" data-signup data-role="selling"
+               href="https://genielist-app.o87enterprises.workers.dev/?utm_source=epk">Start free</a>
+          </article>
+          <article class="audience-card reveal">
+            <p class="mini-label">Pro</p>
+            <p class="price"><strong>$10</strong> a month</p>
+            <ul class="check-list"><li>Each feature once a week</li></ul>
+          </article>
+          <article class="audience-card reveal">
+            <p class="mini-label">Premium</p>
+            <p class="price"><strong>$20</strong> a month</p>
+            <ul class="check-list"><li>Each feature 3 times a week</li></ul>
+          </article>
+          <article class="audience-card reveal">
+            <p class="mini-label">Platinum</p>
+            <p class="price"><strong>$100</strong> a month</p>
+            <ul class="check-list"><li>Each feature once a day</li></ul>
+          </article>
+        </div>
+        <p class="tour-note">Free is open now. Paid plans open at launch. Cancel anytime. AI is included. Rate limits apply.</p>
+      </div>
+    </section>
+
+    <!-- 9a. OFFER -->
     <section class="section offer-section" id="offer" aria-labelledby="offer-title">
       <div class="container">
         <div class="offer-card reveal">
           <div class="offer-copy">
             <p class="eyebrow">Prelaunch offer</p>
-            <h2 id="offer-title">First month free.</h2>
+            <h2 id="offer-title">First paid month free.</h2>
           </div>
 
           <div class="offer-parts" aria-label="Offer details">
@@ -420,7 +448,7 @@
             <div>
               <strong>50% off</strong>
               <span>next 3 months</span>
-              <small>Then standard plan</small>
+              <small>Then the plan's price</small>
             </div>
             <div>
               <strong>No card</strong>
@@ -450,7 +478,25 @@
             </a>
           </div>
 
-          <p class="offer-fine">Code applies at signup. Standard plan after month 4.</p>
+          <p class="offer-fine">For new subscribers, on any paid plan, when paid plans open. Example: Pro is $0, then $5 for 3 months, then $10.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9b. ABOUT -->
+    <section class="section section-dark" id="about" aria-labelledby="about-title">
+      <div class="container two-col">
+        <div class="reveal">
+          <p class="eyebrow">About</p>
+          <h2 id="about-title">Made with a working agent.</h2>
+        </div>
+        <div class="reveal glass-card">
+          <p class="mini-label">Who's behind it</p>
+          <ul class="check-list">
+            <li>O87 Enterprises builds and runs GenieList</li>
+            <li>A working real estate agent helps shape it</li>
+            <li>Your photos, your facts. You approve before anything goes live</li>
+          </ul>
         </div>
       </div>
     </section>
@@ -465,9 +511,9 @@
 
         <div class="faq-list reveal">
           <details><summary>360 camera?</summary><p>No.</p></details>
-          <details><summary>PDF or photo floor plan?</summary><p>Yes. You confirm unclear rooms.</p></details>
+          <details><summary>What floor plan do I need?</summary><p>A picture of it: a photo, scan or screenshot. Have a PDF? Take a screenshot of the page.</p></details>
           <details><summary>My existing photos?</summary><p>Yes.</p></details>
-          <details><summary>After the free month?</summary><p>50% off for 3 months. Cancel anytime.</p></details>
+          <details><summary>What does it cost?</summary><p>Free to start. Paid plans will be $10, $20 or $100 a month. <a href="#pricing">See pricing</a>.</p></details>
           <details><summary>Buying agents too?</summary><p>Yes.</p></details>
           <details><summary>Do clients need an account?</summary><p>No. They open a private link.</p></details>
         </div>
@@ -487,10 +533,11 @@
       </div>
 
       <div class="footer-links">
-        <a href="#live-tour">Live tour</a>
+        <a href="#live-tour">Sample tour</a>
         <a href="#clients">Client pages</a>
         <a href="#final-examples">Final listing examples</a>
-        <a href="#offer">Prelaunch offer</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#about">About</a>
         <a data-signup data-role="selling"
            href="https://genielist-app.o87enterprises.workers.dev/?promo=GENIE50&amp;utm_source=epk">
           Start free

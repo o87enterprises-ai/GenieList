@@ -24,6 +24,7 @@ const session = {
 let uid = null;
 let items = [];
 let files = [];
+let doing = ''; // how far a long action has got
 let attachedLast = []; // the files of the last message that had any, for the card it led to
 let status = null; // null = not known yet; { on, has }
 let notice = '';
@@ -87,10 +88,11 @@ panel.setAttribute('aria-label', 'Assistant');
 
 const head = el('div', 'gla-head');
 let adding = false; // the key form, reopened to add more keys
+let usedUp = false; // this month's included allowance is gone
 const addKey = button('Add key', 'gla-link', () => { adding = !adding; notice = ''; render(); });
 const removeKey = button('Remove keys', 'gla-link', async () => {
-  if (!confirm('Remove all your AI keys? The assistant stops until you add one again.')) return;
-  try { await api('key', 'DELETE'); status = { on: true, has: false }; notice = ''; } catch (e) { notice = e.message; }
+  if (!confirm(status.shared ? 'Remove all your AI keys? The assistant goes back to your plan allowance.' : 'Remove all your AI keys? The assistant stops until you add one again.')) return;
+  try { status = { on: true, ...await api('key', 'DELETE') }; notice = ''; } catch (e) { notice = e.message; }
   render();
 });
 head.append(el('b', '', 'Assistant'), addKey, removeKey, button('–', 'gla-min', () => show(false)));
@@ -157,9 +159,9 @@ link.target = '_blank';
 link.rel = 'noopener noreferrer';
 const steps = el('ol');
 steps.append(
-  step('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.500-6 8-6s8 2 8 6"/>', ['New to this? Sign up, free, at ', link]),
-  step('<circle cx="8" cy="12" r="4"/><path d="M12 12h9M17 12v4M21 12v3"/>', ['Press “Create API Key” and copy it']),
-  step('<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h4"/>', ['Paste it here']),
+  step('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.500-6 8-6s8 2 8 6"/>', ['Open ', link, ' and sign up. It is free.']),
+  step('<circle cx="8" cy="12" r="4"/><path d="M12 12h9M17 12v4M21 12v3"/>', ['Press “Create API Key”, give it any name, and copy it']),
+  step('<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h4"/>', ['Paste it below and press Save key']),
 );
 const keyForm = el('form');
 const keyInput = el('input');
@@ -185,7 +187,8 @@ keyFrom.onchange = () => {
 };
 const keyGo = el('button', 'gla-btn', 'Save key');
 keyGo.type = 'submit';
-keyForm.append(keyFrom, keyInput, keyUrl, keyModel, keyGo);
+const more = el('details', 'gla-more');
+keyForm.append(keyInput, keyGo, more);
 keyForm.onsubmit = (e) => {
   e.preventDefault();
   locked(async () => {
@@ -196,21 +199,27 @@ keyForm.onsubmit = (e) => {
     try {
       const { count } = await api('key', 'POST', { key, provider: keyFrom.value, url: keyUrl.value.trim(), model: keyModel.value.trim() });
       keyInput.value = '';
-      status = { on: true, has: true, count };
+      status = { ...status, on: true, has: true, count };
       adding = false;
       notice = count > 1 ? `${count} keys saved. When one hits its limit, the next is used.` : 'Your key works. Ask away.';
     } catch (err) {
       notice = err.message;
+      if (/provider/i.test(err.message)) more.open = true;
     }
   });
 };
 const small = (...parts) => { const p = el('p', 'gla-small'); p.append(...parts); return p; };
-guide.append(el('p', '', 'The assistant runs on your own AI key. A free one takes two minutes.'), steps, keyForm,
+more.append(el('summary', '', 'I have a key from somewhere else'), keyFrom, keyUrl, keyModel,
   small('Free plans: ', ...listOf(true), '.'),
   small('Paid: ', ...listOf(false), '.'),
-  small('Add one key from each of several providers and when one hits its limit the next is used. Keep to one account per provider, as their terms ask. Free plans may use what you send to improve their models.'),
-  small('Your key is stored encrypted and never shown again.'));
+  small('Add one key from each of several providers and when one hits its limit the next is used. Keep to one account per provider, as their terms ask.'));
+guide.append(el('p', '', 'An AI key is like a password that switches the assistant on. You only do this once.'), steps, keyForm,
+  small('Your key is stored encrypted and never shown again. Free plans may use what you send to improve their models.'));
 
+const reads = small("Google's AI reads what you send here to answer you.");
+const freeNote = small('Rate limits apply on our free AI. To wait less, get your own free key from ', ...listOf(true),
+  ', then press Use my own key. Google may learn from what you send, so leave out anything private.');
+composer.append(reads, freeNote);
 panel.append(head, log, guide, note, composer);
 root.append(panel, bubble);
 document.body.appendChild(root);
@@ -254,7 +263,7 @@ function message(item) {
     box.appendChild(save);
   }
   if (!a) return box;
-  if (a.state !== 'waiting') box.appendChild(el('small', '', STATES[a.state]));
+  if (a.state !== 'waiting') box.appendChild(el('small', '', (a.state === 'running' && doing) || STATES[a.state]));
   else {
     const acts = el('div', 'gla-row');
     const yes = button(YES[a.approval], 'gla-btn', () => locked(() => run(item.id)));
@@ -279,7 +288,13 @@ function render() {
   if (root.hidden) return;
   guide.hidden = status.has && !adding;
   composer.hidden = !status.has;
-  addKey.hidden = removeKey.hidden = !status.has;
+  // with the assistant included, keys are only brought up once the allowance is used
+  const included = status.shared && !status.count;
+  addKey.textContent = included ? 'Use my own key' : 'Add key';
+  addKey.hidden = !status.has || (included && !status.free && !usedUp && !adding);
+  removeKey.hidden = !status.has || included;
+  reads.hidden = !included || status.free || adding;
+  freeNote.hidden = !included || !status.free || adding;
   log.hidden = !items.length;
   log.replaceChildren(...items.map(message));
   log.scrollTop = log.scrollHeight;
@@ -340,6 +355,7 @@ async function send() {
     return;
   }
   if (who !== uid) return;
+  usedUp = Boolean(reply.spent);
   if (reply.kind === 'limit') { notice = reply.text; return; }
   const mine = { id: crypto.randomUUID(), me: true, text: [text, attached.length ? `Attached: ${attached.map((f) => f.name).join(', ')}` : ''].filter(Boolean).join('\n') };
   let answer = { id: crypto.randomUUID(), me: false, text: reply.text };
@@ -389,10 +405,11 @@ async function run(id) {
   const { name, args } = card.action;
   let done;
   try {
-    done = await execute(name, args, window, api, attachedLast);
+    done = await execute(name, args, window, api, attachedLast, (t) => { doing = t; render(); });
   } catch (e) {
     done = { text: e.message || "That didn't work. Try again.", failed: true };
   }
+  doing = '';
   // the result belongs to whoever pressed, even if someone else has signed in since
   commit(settle(who === uid ? items : load(who, store), id, done, crypto.randomUUID()), who);
   if (ACTIONS.find((a) => a.name === name).approval !== 'read' && name !== 'sign_out') api('log', 'POST', { name, args, ok: !done.failed }).catch(() => {});
@@ -405,7 +422,7 @@ async function watch() {
   if (now === uid) return;
   uid = now;
   status = null;
-  adding = false;
+  adding = usedUp = false;
   files = attachedLast = [];
   notice = '';
   input.value = keyInput.value = '';

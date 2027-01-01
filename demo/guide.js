@@ -46,8 +46,9 @@
           return { on: next, text: 'Check this step, then tap the next one.' };
         }
         if (seen('#vNew')) {
+          if (seen('#newForm [name=address]')) return { on: q('#newGo'), text: 'Fill in what you know, then press Make my tour.' };
           var photos = !q('#newForm [name=photos]').closest('fieldset').hidden;
-          return { on: q('#newForm fieldset:not([hidden]) .drop'), text: photos ?'Choose all your room photos at once, then press Make my tour.' : 'Choose your floor plan picture, then press Next.' };
+          return { on: q('#newForm fieldset:not([hidden]) .drop'), text: photos ?'Choose all your room photos at once, then press Next.' : 'Choose your floor plan picture, then press Next.' };
         }
         if (seen('#vTours')) return { on: q('#newBtn'), text: 'Press New tour. Have a floor plan and room photos ready.', dim: true };
         return toTile('Tour');

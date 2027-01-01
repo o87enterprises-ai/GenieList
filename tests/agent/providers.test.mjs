@@ -40,3 +40,15 @@ test('when one provider fails the next is asked, each at its own address', async
   assert.deepEqual(got, { kind: 'say', text: 'Hello' });
   assert.deepEqual(asked, [`${PROVIDERS.gemini.base}/chat/completions`, `${PROVIDERS.openrouter.base}/chat/completions`]);
 });
+
+// Told only the names, a real model answered that the photos never came through.
+test('the model is told that attached files have arrived', async () => {
+  let sent;
+  const f = async (url, init) => {
+    sent = JSON.parse(init.body).messages;
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  await propose({ keys: ['gsk_aaaaaaaaaaaaaaaaaaaa'], message: 'make a tour', files: [{ name: 'plan.jpg', kind: 'name', data: '' }], history: [], records: { tours: [] }, look: '' }, f);
+  assert.match(sent[0].content, /have arrived/);
+  assert.match(sent.at(-1).content, /Attached: plan\.jpg/);
+});

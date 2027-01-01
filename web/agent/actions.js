@@ -43,17 +43,22 @@ const beside = (label, field, a) => { const note = label?.(ID_KINDS[field], a[fi
 // details a page edit writes to the one record the person's pages, ads and posts all read
 const sharedBy = (label, a) => (label?.('sites', a.siteId, 'note') === 'showcase' ? ['name', 'brokerage', 'phone'] : ['name', 'brokerage', 'phone', 'line', 'towns', 'about']).some((k) => a[k]);
 // lowest, highest, step
-const NUMBERS = { price: [1, 1e9, 1], beds: [0, 50, 1], baths: [0, 50, 0.5], sqft: [1, 100_000, 1] };
+const NUMBERS = { price: [1, 1e9, 1], beds: [0, 50, 1], baths: [0, 50, 0.5], sqft: [1, 100_000, 1], built: [1600, 2100, 1], hoa: [0, 100_000, 1] };
 const fields = (a, names) => names.filter((k) => a[k]).map((k) => `${k} ${a[k]}`).join('; ');
+
+const HOME_FACTS = ['city', 'state', 'zip', 'price', 'beds', 'baths', 'sqft', 'type', 'built', 'hoa', 'mls', 'status', 'features', 'name', 'brokerage', 'phone'];
 
 const A = (name, area, approval, about, inputs, card, covers = []) => ({ name, area, approval, about, fields: inputs, card, covers });
 
 export const ACTIONS = [
   A('list_tours', 'tours', 'read', 'Show their tours, with links to the live ones', {}, () => 'Show your tours'),
-  A('make_tour', 'tours', 'change', 'Build a draft 3D tour from the floor plan and photos they attached. Use this whenever files are attached and they want a tour. It is saved as a draft, not published.',
+  A('make_tour', 'tours', 'change', 'Build a draft 3D tour from the floor plan and photos they attached. Use this whenever files are attached and they want a tour. It is saved as a draft, not published. Pass on every fact they gave. If they gave none of address, price, beds, baths and square feet, ask for those once in one short question; if they would rather skip it, build the tour anyway.',
     { plan: opt('File name of the floor plan, if it is not obvious', 100), address: opt('Street address', 80), city: opt('City', 60), state: opt('State, 2 letters', 2), zip: opt('ZIP', 10),
-      price: opt('Price in dollars', 20), beds: opt('Bedrooms', 20), baths: opt('Bathrooms', 20), sqft: opt('Square feet', 20) },
-    (a) => `Build a draft tour${a.address ? ` of ${a.address}` : ''} from your attached floor plan and photos. Nothing is published.`, ['idb:put', 'idb:putPhoto']),
+      price: opt('Price in dollars', 20), beds: opt('Bedrooms', 20), baths: opt('Bathrooms', 20), sqft: opt('Square feet', 20),
+      type: opt('Kind of home, like Condo or House', 30), built: opt('Year built', 4), hoa: opt('HOA dollars a month', 20), mls: opt('MLS number', 20), status: opt('Active, Coming soon, Pending or Sold, only if they said', 20),
+      blurb: opt('A 1 or 2 sentence description you write from stated facts only: never claim a condition, upgrade, view or urgency that nobody stated', 400), features: opt('Up to 6 highlights they stated, separated by ;', 400),
+      name: opt('The agent’s name, if they said it', 60), brokerage: opt('Their brokerage, if they said it', 80), phone: opt('Their phone, if they said it', 30) },
+    (a) => `Build a draft tour${a.address ? ` of ${a.address}` : ''} from your attached floor plan and photos. Nothing is published.${fields(a, HOME_FACTS) ? ` Facts: ${fields(a, HOME_FACTS)}.` : ''}${a.blurb ? ` Description: ${a.blurb}` : ''}`, ['idb:put', 'idb:putPhoto']),
   A('create_tour', 'tours', 'handoff', 'Open the New tour screen, only when they have attached no files.', {},
     () => 'Open “New tour” so you can add the floor plan and photos', ['idb:put', 'idb:putPhoto']),
   A('edit_tour', 'tours', 'handoff', 'Open the tour editor: rooms, photos, floor plan, details, preview', { tourId },
@@ -186,6 +191,7 @@ export const EXCLUDED = {
   'post:/api/agent/tour': 'the agent reading the floor plan and photos it was given',
   'post:/api/agent/log': 'the record of approved actions',
   'ls:gl_session': 'the sign-in session',
+  'ls:gl_known': 'remembers that someone has signed in on this device, so the first screen says Sign in',
   'ls:genielist.agent': "the chat's own history",
   'ls:genielist.agent.open': 'whether the chat is open',
 };

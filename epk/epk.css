@@ -1448,3 +1448,11 @@ h3 {
   cursor: pointer;
 }
 .share-note { margin: 14px 0 0; font-size: 0.8rem; color: var(--text-muted); overflow-wrap: anywhere; }
+
+/* Pricing */
+.price-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.price-grid .audience-card { display: flex; flex-direction: column; }
+.price-grid .btn { margin-top: auto; }
+.price { margin: 0 0 18px; color: var(--text-muted); }
+.price strong { color: var(--text); font: 400 3rem/1 var(--serif); }
+.faq-list a { color: var(--lavender); }

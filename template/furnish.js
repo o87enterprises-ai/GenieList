@@ -21,6 +21,7 @@
       leaf: mat(0x55703f, .9), leaf2: mat(0x6f8650, .9), pot: mat(0x7d756a, .85), rug: mat(0x9d9384, 1), tile: mat(0xd8d4cd, .35),
       glow: new THREE.MeshBasicMaterial({ color: 0xffd9a0 }),
       glass: mat(0x9fc0dd, .05, { metalness: .4, transparent: true, opacity: .2, depthWrite: false }),
+      water: mat(0x7fb4c4, .08, { metalness: .1 }),
       frame: mat(0x25262b, .45, { metalness: .5 }),
     };
 
@@ -57,6 +58,24 @@
       [[-.6, -.6], [.6, -.6], [-.6, .6], [.6, .6]].forEach(function (p) { cyl(c, .07, .05, 1.35, M.walnut, p[0], 0, p[1]); });
     }
 
+    // an open oval tub: a hollow porcelain shell with a rolled rim, water sitting below it, and a tall filler tap
+    function tub(g, x, z) {
+      var t = new THREE.Group(); t.position.set(x, 0, z); g.add(t);
+      function oval(w, d) { var s = new THREE.Shape(); s.absellipse(0, 0, w / 2, d / 2, 0, PI * 2); return s; }
+      function slab(s, h, m, y, bevel) {
+        var geo = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: !!bevel, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 32 });
+        geo.rotateX(-PI / 2); return add(t, new THREE.Mesh(geo, m), 0, y, 0);
+      }
+      var wall = oval(4.7, 2.1); wall.holes.push(oval(4.1, 1.5));
+      slab(wall, 1.75, M.porcelain, .05);
+      var rim = oval(4.85, 2.25); rim.holes.push(oval(4.05, 1.45));
+      slab(rim, .08, M.porcelain, 1.8, .06);
+      slab(oval(4.1, 1.5), .1, M.water, 1.2).castShadow = false;
+      cyl(t, .07, .07, 2.7, M.brass, 0, 0, -1.2);
+      var spout = new THREE.Mesh(new THREE.TorusGeometry(.32, .07, 8, 16, PI), M.brass); spout.rotation.y = PI / 2;
+      add(t, spout, 0, 2.7, -.88);
+      cyl(t, .07, .07, .25, M.brass, 0, 2.45, -.56);
+    }
     /* ---------- room sets, drawn in feet inside a W x D box whose back wall is at -D/2 ---------- */
     var SETS = {
       living: { w: 12, d: 11, build: function (g, W, D) {
@@ -109,9 +128,7 @@
       bath: { w: 5.6, d: 5, build: function (g, W, D) {
         var back = -D / 2;
         box(g, W - .2, .06, D - .2, M.tile, 0, 0, 0, .02);
-        box(g, 5, 1.8, 2.3, M.porcelain, -W / 2 + 2.7, 0, back + 1.3, .7);          // soaking tub
-        box(g, 4.3, .12, 1.6, M.glass, -W / 2 + 2.7, 1.72, back + 1.3, .05).castShadow = false;
-        cyl(g, .07, .07, 1, M.brass, -W / 2 + .8, 1.9, back + .45);
+        tub(g, -W / 2 + 2.7, back + 1.3);
         box(g, 3.4, 2.7, 1.6, M.walnut, W / 2 - 2.2, 0, D / 2 - .95, .08); box(g, 3.55, .16, 1.75, M.stone, W / 2 - 2.2, 2.7, D / 2 - .95, .05);
         [-1, 1].forEach(function (i) { cyl(g, .5, .35, .25, M.porcelain, W / 2 - 2.2 + i, 2.86, D / 2 - .95); });
         box(g, 3.8, 2.6, .12, M.steel, W / 2 - 2.2, 3.4, D / 2 - .2, .04);

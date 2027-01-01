@@ -13,7 +13,7 @@ window.GLBilling = function (box) {
   code.setAttribute('aria-label', 'Promo code, for new subscribers');
   try { code.value = localStorage.getItem('gl_promo') || ''; } catch (e) { /* private window */ }
   function go(plan) {
-    note.textContent = 'Opening secure checkout…';
+    note.textContent = plan ? 'Opening secure checkout…' : 'Opening your plan…';
     GL.token().then(function (t) {
       return fetch('/api/billing', { method: 'POST', headers: { authorization: 'Bearer ' + t, 'content-type': 'application/json' }, body: JSON.stringify({ plan: plan, promo: code.value }) });
     }).then(function (r) { return r.json(); }).then(function (d) {
@@ -21,14 +21,28 @@ window.GLBilling = function (box) {
       location.href = d.url;
     }).catch(function (e) { note.textContent = e.message; });
   }
-  fetch('/api/plans').then(function (r) { return r.json(); }).then(function (plans) {
-    plans.forEach(function (p) {
-      var b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn';
-      b.textContent = p.id.charAt(0).toUpperCase() + p.id.slice(1) + ' · $' + p.cents / 100 + '/month · ' + p.includes;
-      b.onclick = function () { go(p.id); };
-      box.appendChild(b);
-    });
-    if (plans.length) box.append(code, note);
+  function button(text, plan) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn'; b.textContent = text;
+    b.onclick = function () { go(plan); };
+    box.appendChild(b);
+  }
+  var name = function (id) { return id.charAt(0).toUpperCase() + id.slice(1); };
+  Promise.all([
+    fetch('/api/plans').then(function (r) { return r.json(); }),
+    GL.rpc('entitlement_status').catch(function () { return null; }), // unknown: show the plans, as for anyone new
+  ]).then(function (got) {
+    var plans = got[0], mine = got[1] && got[1].subscription;
+    box.textContent = '';
+    if (!plans.length) return;
+    if (mine) {
+      var on = document.createElement('p');
+      on.textContent = 'You’re on ' + name(mine.plan) + '.';
+      box.appendChild(on);
+      if (mine.current_period_end) button('Change or cancel');   // no end date: free access from GenieList, nothing to cancel
+      return box.appendChild(note);
+    }
+    plans.forEach(function (p) { button(name(p.id) + ' · $' + p.cents / 100 + '/month · ' + p.includes, p.id); });
+    box.append(code, note);
   }).catch(function () {});
 };

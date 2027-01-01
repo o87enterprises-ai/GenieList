@@ -95,6 +95,9 @@ test('the half-price months are attached once, as the trial ends', async () => {
 test('a subscriber gets GenieList\'s own billing portal, not the account default', async () => {
   replies = { '/auth/v1/user': { id: 'u1' }, 'status=in.': [{ provider_id: 'sub_1' }], 'subscriptions/sub_1': { customer: 'cus_1' }, 'billing_portal/sessions': { url: 'https://portal.test' } };
   calls.length = 0;
-  await billing(new Request('https://app.test/api/billing', { method: 'POST' }), { ...env, STRIPE_PORTAL_CONFIG: 'bpc_gl' });
+  await billing(new Request('https://app.test/api/billing', { method: 'POST' }), { ...env, STRIPE_SECRET_KEY: 'rk_live_x', STRIPE_PORTAL_CONFIG: 'bpc_gl' });
   assert.equal(new URLSearchParams(calls.at(-1).body).get('configuration'), 'bpc_gl');
+  // it does not exist in test mode, where asking for it fails
+  await billing(new Request('https://app.test/api/billing', { method: 'POST' }), { ...env, STRIPE_SECRET_KEY: 'rk_test_x', STRIPE_PORTAL_CONFIG: 'bpc_gl' });
+  assert.equal(new URLSearchParams(calls.at(-1).body).get('configuration'), null);
 });

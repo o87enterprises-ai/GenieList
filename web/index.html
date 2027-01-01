@@ -23,14 +23,23 @@
     <p id="msg" class="msg" role="status" hidden></p>
 
     <section id="vAuth" class="page" hidden>
-      <p class="bubble">Hi! Sign in to start.</p>
+      <p class="bubble" id="authHi">Hi! Sign in to start.</p>
       <ul class="does"><li>3D tours from your photos</li><li>Sites, ads, posts and postcards</li><li>Leads and follow-up</li><li>Private buyer and seller pages</li></ul>
       <form id="authForm" class="card">
         <h1 id="authTitle">Sign in</h1>
         <label>Email<input name="email" type="email" autocomplete="email" required></label>
-        <label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required><small id="authHint" hidden>8 or more letters or numbers.</small></label>
         <button class="btn" type="submit" id="authGo">Sign in</button>
         <button class="link" type="button" id="authSwap">New here? Create an account</button>
+        <button class="link" type="button" id="authForgot">Forgot password?</button>
+      </form>
+    </section>
+
+    <section id="vPass" class="page" hidden>
+      <p class="bubble">Choose your password.</p>
+      <form id="passForm" class="card">
+        <label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" required><small>8 or more letters or numbers.</small></label>
+        <button class="btn" type="submit" id="passGo">Save and start</button>
       </form>
     </section>
 
@@ -39,6 +48,12 @@
         <span class="word" aria-hidden="true">GenieList</span>
         <div class="orb" aria-hidden="true"></div>
         <p class="bubble" id="hello">Hi! Tap one.</p>
+      </div>
+      <div id="first" class="card" hidden>
+        <h2>Start here</h2>
+        <ol class="todo"><li>Make your tour</li><li>Check it and press Publish</li><li>Send your link</li></ol>
+        <div class="row2"><button class="btn" type="button" id="firstGo">Make my first tour</button><a class="link" href="https://genielist-epk.o87enterprises.workers.dev/template/?data=listing.json" target="_blank" rel="noopener">See a finished one</a></div>
+        <p class="lede small">Have ready: a picture of the floor plan, and your listing photos.</p>
       </div>
       <div id="tiles" class="tiles" role="group" aria-label="Start"></div>
       <form id="askForm" class="ask">
@@ -64,8 +79,31 @@
         </fieldset>
         <fieldset class="step" hidden>
           <h1 data-icon="image">Add the room photos</h1>
-          <p class="lede">Pick them all at once.</p>
+          <p class="lede">Pick them all at once. Include one of the front of the home.</p>
           <label class="drop" data-icon="image">Tap to choose<input name="photos" type="file" accept="image/*" multiple required></label>
+        </fieldset>
+        <fieldset class="step" hidden>
+          <h1>About the home</h1>
+          <p class="lede">Shown on your tour. Skip any you do not have.</p>
+          <div class="card">
+            <label>Street address<input name="address" maxlength="80" autocomplete="off"></label>
+            <div class="pair"><label>City<input name="city" maxlength="60"></label><label>State<input name="state" maxlength="2" pattern="[A-Za-z]{2}" placeholder="OR"></label></div>
+            <div class="pair"><label>ZIP<input name="zip" maxlength="10" inputmode="numeric"></label><label>Price<input name="price" type="number" min="1"></label></div>
+            <div class="pair"><label>Bedrooms<input name="beds" type="number" min="0"></label><label>Baths<input name="baths" type="number" min="0" step="0.5"></label></div>
+            <div class="pair"><label>Square feet<input name="sqft" type="number" min="1"></label><label>Kind of home<input name="type" maxlength="30" placeholder="House"></label></div>
+            <label>One or two sentences about it<input name="blurb" maxlength="400"></label>
+          </div>
+          <div class="card">
+            <div class="pair"><label>Your name<input name="name" maxlength="60" autocomplete="name"></label><label>Your phone<input name="phone" type="tel" maxlength="30" autocomplete="tel"></label></div>
+            <label>Brokerage<input name="brokerage" maxlength="80" autocomplete="organization"></label>
+          </div>
+          <p class="lede small" id="sortNote" hidden>Google's AI reads your plan and photos to sort them for you.</p>
+          <div class="card" id="sortHelp" hidden>
+            <h2>Want the photos sorted for you?</h2>
+            <p>The assistant names the rooms and places every photo. It needs a free AI key, about two minutes to get.</p>
+            <button class="link" type="button" id="sortKey">Set up the assistant</button>
+            <p class="lede small">Or press Make my tour and place them yourself.</p>
+          </div>
         </fieldset>
         <div class="actions">
           <button class="link" type="button" id="backStep">‹ Back</button>
