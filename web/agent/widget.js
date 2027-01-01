@@ -217,7 +217,9 @@ guide.append(el('p', '', 'An AI key is like a password that switches the assista
   small('Your key is stored encrypted and never shown again. Free plans may use what you send to improve their models.'));
 
 const reads = small("Google's AI reads what you send here to answer you.");
-composer.append(reads);
+const freeNote = small('Rate limits apply on our free AI. To wait less, get your own free key from ', ...listOf(true),
+  ', then press Use my own key. Google may learn from what you send, so leave out anything private.');
+composer.append(reads, freeNote);
 panel.append(head, log, guide, note, composer);
 root.append(panel, bubble);
 document.body.appendChild(root);
@@ -289,9 +291,10 @@ function render() {
   // with the assistant included, keys are only brought up once the allowance is used
   const included = status.shared && !status.count;
   addKey.textContent = included ? 'Use my own key' : 'Add key';
-  addKey.hidden = !status.has || (included && !usedUp && !adding);
+  addKey.hidden = !status.has || (included && !status.free && !usedUp && !adding);
   removeKey.hidden = !status.has || included;
-  reads.hidden = !included || adding;
+  reads.hidden = !included || status.free || adding;
+  freeNote.hidden = !included || !status.free || adding;
   log.hidden = !items.length;
   log.replaceChildren(...items.map(message));
   log.scrollTop = log.scrollHeight;

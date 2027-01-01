@@ -352,7 +352,8 @@
     if (i === steps.length - 1) {
       var me = {}; try { me = JSON.parse(localStorage.getItem('gl_demo_agent')) || {}; } catch (e) { /* none saved */ }
       ME.forEach(function (k) { var box = $('newForm')[k]; if (!box.value && me[k]) box.value = me[k]; });
-      helper().then(function (h) { $('sortHelp').hidden = !h.on || h.has; $('sortNote').hidden = !h.shared || h.count > 0; });
+      helper().then(function (h) { $('sortHelp').hidden = !h.on || h.has; $('sortNote').hidden = !h.shared || h.count > 0;
+    if (h.free) $('sortNote').textContent = 'Our free AI sorts your photos, so rate limits apply and it may take a few minutes. Your own free key, added in the assistant, cuts the waiting.'; });
     }
   }
 

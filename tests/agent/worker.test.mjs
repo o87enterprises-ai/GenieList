@@ -366,3 +366,17 @@ test('shared key: a plan and its photos are counted separately', async () => {
   await w.call('tour', 'POST', { photos: [pic], rooms: ['Kitchen'] });
   assert.deepEqual(w.seen.reserved.map((r) => r.p_kind), ['plan', 'photos']);
 });
+
+test('shared key without billing: the free model, and limits that say so', async () => {
+  const extra = { SHARED_AI_FREE: '1' };
+  const w = sharedWorld({ extra, replies: [answered({ content: 'Hello.' })] });
+  assert.equal((await w.call('key', 'GET')).body.free, true);
+  await w.call('chat', 'POST', ask);
+  assert.equal(w.seen.asked[0].body.model, 'gemini-3.5-flash-lite');
+  assert.deepEqual(w.seen.settled, [['eq.7', 'PATCH', { cost: 1000 * 0.3 + 300 * 2.5 }]]);
+  const google = (error) => Response.json([{ error: { code: 429, ...error } }], { status: 429 });
+  const minute = await sharedWorld({ extra, replies: [google({ message: 'Quota exceeded. Please retry in 21.4s.' })] }).call('chat', 'POST', ask);
+  assert.match(minute.body.text, /free AI has reached its rate limit\. Try again in 22 seconds, or add your own free key/);
+  const day = await sharedWorld({ extra, replies: [google({ message: 'Please retry in 21s.', details: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] })] }).call('chat', 'POST', ask);
+  assert.ok(day.body.retryAfter > 0 && day.body.retryAfter <= 86_400 && day.body.retryAfter !== 21);
+});

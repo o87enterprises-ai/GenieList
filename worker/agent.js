@@ -31,6 +31,9 @@ const headers = (e) => ({
 });
 // The shared key's model and its price in millionths of a dollar a token: change them together.
 const SHARED = { p: 'gemini', m: 'gemini-3.8-flash', input: 1.5, output: 7.5 };
+// Used while SHARED_AI_FREE is set (a key without billing): Google's free plan gives this one 500 requests a day for
+// everyone together, the one above only 20. Its paid price is still counted, so each plan's limits keep working.
+const SHARED_FREE = { p: 'gemini', m: 'gemini-3.5-flash-lite', input: 0.3, output: 2.5, free: true };
 const RESERVE = { chat: 60_000, plan: 25_000, photos: 25_000 }; // about the most one request can cost
 const TOTAL = 50; // dollars every 30 days for everyone together, unless SHARED_AI_MONTHLY_USD says otherwise
 const MAX_BODY = 18_000_000;
@@ -122,9 +125,16 @@ const which = (detail) => {
 };
 
 export const UPGRADE = 'console.groq.com/settings/billing/plans';
+// Google's free day starts again at midnight Pacific
+const toMidnight = () => {
+  const [h, m, s] = new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Los_Angeles' }).split(':').map(Number);
+  return 86_400 - (h * 3600 + m * 60 + s);
+};
 const limit = (retryAfter, detail, e) => {
+  if (e.free && /per ?day/i.test(detail)) retryAfter = toMidnight();
   const day = /per day|\((RPD|TPD)\)/i.test(detail) || retryAfter > 600;
   const [n, unit] = retryAfter >= 3600 ? [Math.ceil(retryAfter / 3600), 'hour'] : retryAfter >= 60 ? [Math.ceil(retryAfter / 60), 'minute'] : [retryAfter, 'second'];
+  if (e.free) return { kind: 'limit', retryAfter, text: `Our free AI has reached its rate limit. Try again in ${n} ${unit}${n === 1 ? '' : 's'}, or add your own free key for fewer waits.` };
   if (e.shared) return { kind: 'limit', retryAfter, text: `The assistant is busy. Try again in ${n} ${unit}${n === 1 ? '' : 's'}.` };
   if (e.p !== 'groq') {
     return { kind: 'limit', retryAfter, text: `${provider(e).name} is at its limit. Try again in ${n} ${unit}${n === 1 ? '' : 's'}, or add another provider's key to keep going.` };
@@ -151,17 +161,19 @@ async function once(e, messages, tools, f) {
     status = r.status;
     after = Math.ceil(Number(r.headers.get('retry-after'))) || 60;
     body = await r.json().catch(() => null);
+    if (Array.isArray(body)) body = body[0]; // how Google sends some errors
+    if (e.p === 'gemini' && status === 429) after = Math.ceil(Number(/retry in ([\d.]+)s/i.exec(body?.error?.message)?.[1])) || after;
   } catch {
     e.unsure = true; // it may still have been charged
     throw new Error(`${at.name} could not be reached.`); // the thrown message can quote the request headers
   }
   if (status === 401) throw new BadKey('rejected');
-  if (status === 429) return { reply: limit(after, String(body?.error?.message ?? ''), e) };
+  if (status === 429) return { reply: limit(after, e.free ? JSON.stringify(body?.error ?? '') : String(body?.error?.message ?? ''), e) };
   if (status === 413) return { reply: { kind: 'say', text: 'That was too much at once for the free allowance. Send a shorter message or fewer files.' } };
   if (status === 400 && body?.error?.code === 'tool_use_failed') return { reply: AGAIN };
   if (status === 200) {
     const { prompt_tokens: read, total_tokens: all } = body?.usage ?? {};
-    if (read >= 0 && all >= read) e.cost = (e.cost || 0) + Math.ceil(read * SHARED.input + (all - read) * SHARED.output);
+    if (read >= 0 && all >= read) e.cost = (e.cost || 0) + Math.ceil(read * (e.input || 0) + (all - read) * (e.output || 0));
     else e.unsure = true;
   }
   const message = body?.choices?.[0]?.message;
@@ -372,7 +384,7 @@ async function route(request, env, f, path, user) {
       if (ok.why === 'total') console.error('the shared AI key reached its total for the month');
       return json(spent(ok));
     }
-    const e = { ...SHARED, k: env.SHARED_AI_KEY, shared: true };
+    const e = { ...(env.SHARED_AI_FREE ? SHARED_FREE : SHARED), k: env.SHARED_AI_KEY, shared: true };
     try { return json(await work([e])); }
     catch (err) {
       if (!(err instanceof BadKey)) throw err;
@@ -387,7 +399,7 @@ async function route(request, env, f, path, user) {
     }
   };
   // `has`: the assistant can answer; `count`: how many keys of their own they have
-  const keyState = (count) => ({ has: shared || count > 0, count, ...(shared && { shared }) });
+  const keyState = (count) => ({ has: shared || count > 0, count, ...(shared && { shared }), ...(shared && env.SHARED_AI_FREE && { free: true }) });
 
   if (path === 'key') {
     if (method === 'GET') return json({ on: true, ...keyState((await storedKeys()).length) });
