@@ -6,8 +6,9 @@ window.GL = (function () {
   var read = function () { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
   var write = function (s) { if (s) localStorage.setItem(KEY, JSON.stringify(s)); else localStorage.removeItem(KEY); };
 
-  function keep(d) {
-    if (d && d.access_token) write({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000, user: d.user });
+  // choosing: came in by an emailed link and still has no password of their own; kept with the session so a reload cannot lose it
+  function keep(d, choosing) {
+    if (d && d.access_token) write({ choosing: !!choosing, access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000, user: d.user });
     return d;
   }
   function parse(r) {
@@ -32,7 +33,7 @@ window.GL = (function () {
     if (!s) return Promise.reject(Object.assign(new Error('Please sign in.'), { status: 401 }));
     if (s.expires_at - Date.now() > 60000) return Promise.resolve(s.access_token);
     refreshing = refreshing || call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: s.refresh_token } })
-      .then(keep).then(function (d) { return d.access_token; })
+      .then(function (d) { return keep(d, (read() || {}).choosing).access_token; })
       .catch(function (e) { if (e.status === 400 || e.status === 401) write(null); throw e; })
       .finally(function () { refreshing = null; });
     return refreshing;
@@ -54,7 +55,7 @@ window.GL = (function () {
     var t = h.get('access_token');
     history.replaceState(null, '', location.pathname + location.search);
     return call('/auth/v1/user', {}, t).then(function (user) {
-      keep({ access_token: t, refresh_token: h.get('refresh_token'), expires_in: Number(h.get('expires_in')), user: user });
+      keep({ access_token: t, refresh_token: h.get('refresh_token'), expires_in: Number(h.get('expires_in')), user: user }, choosing);
       return choosing;
     });
   }
@@ -107,10 +108,18 @@ window.GL = (function () {
     fromLink: fromLink,
     token: token,
     user: function () { var s = read(); return s && s.user; },
-    signIn: function (email, password) { return call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: password } }).then(keep); },
-    signUp: function (email, password) { return call('/auth/v1/signup', { method: 'POST', body: { email: email, password: password } }).then(keep); },
+    signIn: function (email, password) { return call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: password } }).then(function (d) { return keep(d); }); },
+    signUp: function (email, password) { return call('/auth/v1/signup', { method: 'POST', body: { email: email, password: password } }).then(function (d) {
+      // for an email that already has an account Supabase answers as if all went well, with no identities, and sends nothing
+      if (d && d.identities && !d.identities.length) throw new Error('User already registered');
+      return keep(d);
+    }); },
     forgot: function (email) { return call('/auth/v1/recover?redirect_to=' + encodeURIComponent(location.origin + '/'), { method: 'POST', body: { email: email } }); },
-    setPassword: function (password) { return authed('/auth/v1/user', { method: 'PUT', body: { password: password } }); },
+    setPassword: function (password) { return authed('/auth/v1/user', { method: 'PUT', body: { password: password } }).then(function (d) {
+      var s = read(); if (s) { s.choosing = false; write(s); }
+      return d;
+    }); },
+    choosing: function () { return !!(read() || {}).choosing; },
     signOut: function () { write(null); },
     rest: function (path, opts) { return authed('/rest/v1/' + path, opts); },
     rpc: function (fn, args) { return authed('/rest/v1/rpc/' + fn, { method: 'POST', body: args || {} }); },
