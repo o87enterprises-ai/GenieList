@@ -39,7 +39,7 @@ window.GLBilling = function (box) {
       var on = document.createElement('p');
       on.textContent = 'You’re on ' + name(mine.plan) + '.';
       box.appendChild(on);
-      button('Change or cancel');
+      if (mine.current_period_end) button('Change or cancel');   // no end date: free access from GenieList, nothing to cancel
       return box.appendChild(note);
     }
     plans.forEach(function (p) { button(name(p.id) + ' · $' + p.cents / 100 + '/month · ' + p.includes, p.id); });
