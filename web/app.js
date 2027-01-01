@@ -92,6 +92,7 @@
   }
 
   function view(name) {
+    if (GL.choosing()) name = 'vPass';   // no way past this screen without a password, or they cannot sign in next time
     ['vAuth', 'vPass', 'vHome', 'vTours', 'vNew', 'vSite', 'vLook', 'vSiteForm', 'vLeads', 'vClients', 'vCharts', 'vPerf', 'vAds', 'vPost', 'vMail', 'vSettings'].forEach(function (v) { $(v).hidden = v !== name; });
     if (name === 'vSettings' && window.GLBilling) GLBilling($('plans'));
     var u = GL.user(); $('who').textContent = (u && u.email) || '';
@@ -391,14 +392,16 @@
       auth(false);
       say('One more step. Open the email we sent to ' + f.email.value + ' and press the link in it. No email? Check your spam folder.');
     }).catch(function (err) {
-      say(/invalid login/i.test(err.message) ? 'That email and password do not match. Try again, or press “Forgot password?”.' : /already registered/i.test(err.message) ? 'You already have an account. Press “Already have an account? Sign in”.' : err.message, true);
+      var taken = /already registered/i.test(err.message);
+      if (taken) auth(false);
+      say(/invalid login/i.test(err.message) ? 'That email and password do not match. Try again, or press “Forgot password?”.' : taken ? 'You already have an account. Sign in, or press “Forgot password?”.' : err.message, true);
     }).finally(function () { $('authGo').disabled = false; });
   };
   $('homeBtn').onclick = function () { say(''); home(); };
   $('themeBtn').onclick = function () { say('Theme: ' + GLTheme.next()); };
   $('meBtn').onclick = function () { say(''); view('vSettings'); };
   $('pro').onchange = function () { localStorage.setItem('genielist.pro', this.checked ? '1' : '0'); view('vSettings'); };
-  $('signOut').onclick = function () { GL.signOut(); say(''); view('vAuth'); };
+  $('passOut').onclick = $('signOut').onclick = function () { GL.signOut(); say(''); view('vAuth'); };
   $('askForm').onsubmit = function (e) {
     e.preventDefault(); say('');
     var q = e.target.q.value.trim(); if (!q) return;
@@ -431,7 +434,7 @@
     createTour(e.target);
   };
 
-  GL.fromLink().catch(function (e) { say(e.message, true); }).then(function (choosing) { if (choosing) view('vPass'); else return home(); }).then(function () {
+  GL.fromLink().catch(function (e) { say(e.message, true); }).then(function (choosing) { if (!choosing) return home(); view('vPass'); }).then(function () {
     if (location.search === '?billing=success') say('Thank you. Your plan will be active in a moment.');
     // back from Cloudflare: show the Site screen once every script has loaded
     var cf = /^\?cf=(connected|failed|many)$/.exec(location.search);

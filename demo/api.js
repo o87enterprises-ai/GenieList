@@ -47,7 +47,7 @@ window.GL = (function () {
     leads: leads,
     takeLead: function (l, from) { keepLeads([{ id: crypto.randomUUID(), at: Date.now(), from: from, name: cut(l.name, 120), reach: cut(l.reach, 200), message: cut(l.message, 2000) }].concat(leads())); },
     removeLead: function (id) { keepLeads(leads().filter(function (r) { return r.id !== id; })); },
-    demo: true, fromLink: done, user: function () { return me; }, signIn: done, signUp: done, signOut: function () {},
+    demo: true, fromLink: done, user: function () { return me; }, signIn: done, signUp: done, signOut: function () {}, choosing: function () { return false; },
     rest: rest, rpc: rpc, upload: publicUrl, publicUrl: publicUrl,
   };
 })();

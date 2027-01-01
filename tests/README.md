@@ -14,6 +14,7 @@ node tests/smooth.e2e.cjs                                  # no dip to black bet
 node tests/breakdown.e2e.cjs                                # exploded view: captions, layers part, tap to skip, replay, quick second visit, phone
 node tests/layout.e2e.cjs                                  # the 3D model is actually visible on screen at six window sizes (reads real screenshots)
 node tests/editor.e2e.cjs                                   # drag zone/hotspot, edit, move photos, validate, export, preview, reload
+node scripts/build.mjs && node tests/auth.e2e.cjs           # reset and invite links, choosing a password, sign-up with a taken email; serves dist/ itself
 ```
 
 `BASE` (default `http://localhost:8765`) and `OUT` (screenshots, default the OS temp dir) can be set in the environment.
