@@ -57,3 +57,7 @@ Publish from an up-to-date `main`. All three are published by hand; merging does
 
 `npm run test:db`, `npm run test:billing`, `npm run test:agent`. The browser tests in `tests/*.e2e.cjs` are described in
 `tests/README.md`.
+
+Browser tests on 2026-12-31: five of eight pass. `editor` (files not found when served as plain files) and `multiunit` (times out at
+line 46) fail the same way on the code before this release. `smooth` depends on timing and can fail on a busy computer. Fix or
+update these tests.
